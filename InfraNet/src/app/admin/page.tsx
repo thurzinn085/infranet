@@ -368,6 +368,14 @@ export default async function AdminPage({
         {section === "network-points" && <Section id="network-points" title={`Pontos de Rede (${points.length})`} description="Gerencie o identificador, a categoria do cabo e as entradas conectadas no patch panel e no switch.">
           <form action={createNetworkPoint} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <Field name="code" label="Código" required />
+            {user.role === Role.ADMIN && <OwnerSelect
+              accounts={users.map((account) => ({
+                id: account.id,
+                label: `${account.firstName} ${account.lastName ?? ""} · ${account.email}`,
+              }))}
+              defaultValue={user.id}
+              includeUnassigned
+            />}
             <CableSelect />
             <EquipmentSelect name="patchPanelId" label="Patch panel" equipments={patchPanels.map((panel) => ({
               id: panel.id,
@@ -523,7 +531,14 @@ export default async function AdminPage({
             />
             <button className={buttonClass}>Atualizar total</button>
           </form>
-          <BomItemForm action={createBomItem} />
+          <BomItemForm
+            action={createBomItem}
+            ownerAccounts={user.role === Role.ADMIN ? users.map((account) => ({
+              id: account.id,
+              label: `${account.firstName} ${account.lastName ?? ""} · ${account.email}`,
+            })) : undefined}
+            defaultOwnerId={user.id}
+          />
           {bomItems.length > 0 && (
             <div className="mt-6 overflow-x-auto rounded-md border border-line">
               <div className="min-w-[600px]">
@@ -713,6 +728,19 @@ function RoleSelect({ defaultValue = "USER" }: { defaultValue?: "ADMIN" | "USER"
     <SelectField name="role" label="Perfil" defaultValue={defaultValue}>
       <option value="ADMIN">Administrador</option>
       <option value="USER">Usuário</option>
+    </SelectField>
+  );
+}
+
+function OwnerSelect({ accounts, defaultValue, includeUnassigned = false }: {
+  accounts: { id: string; label: string }[];
+  defaultValue: string;
+  includeUnassigned?: boolean;
+}) {
+  return (
+    <SelectField name="ownerId" label="Conta responsável" defaultValue={defaultValue} required>
+      {includeUnassigned && <option value="__unassigned">Registro legado sem titular</option>}
+      {accounts.map((account) => <option key={account.id} value={account.id}>{account.label}</option>)}
     </SelectField>
   );
 }

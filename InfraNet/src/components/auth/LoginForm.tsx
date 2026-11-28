@@ -76,11 +76,11 @@ export default function LoginForm({ notice, onSwitchToSignup }: Props) {
       )}
 
       <TextField
-        label="E-mail ou usuário"
-        type="text"
+        label="E-mail"
+        type="email"
         name="email"
         placeholder="seu@email.com"
-        autoComplete="username"
+        autoComplete="email"
         autoCapitalize="none"
         spellCheck={false}
         hint="Use o e-mail cadastrado na conta."

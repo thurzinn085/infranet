@@ -28,7 +28,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             __html: `
               if ('serviceWorker' in navigator) {
                 window.addEventListener('load', function () {
-                  navigator.serviceWorker.register('/sw.js').catch(function () {});
+                  navigator.serviceWorker.register('/sw.js').catch(function (error) {
+                    console.error('InfraNet service worker registration failed.', error);
+                  });
                 });
               }
             `,

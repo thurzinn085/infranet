@@ -6,18 +6,17 @@ de senha, sessao persistente "lembrar de mim").
 
 ## Status atual
 
-- Login, cadastro sem confirmacao por e-mail, recuperacao de senha por pergunta
-  e resposta secreta,
-  sessao com "lembrar de mim", primeira conta = Administrador
-  (decidido no backend), mostrar/ocultar senha, PWA instalavel (manifest +
-  service worker).
+- Login, cadastro sem confirmacao por e-mail, sessao com "lembrar de mim",
+  primeira conta = Administrador e Desenvolvedor (decidido no backend),
+  mostrar/ocultar senha e PWA instalavel (manifest + service worker).
+  Recuperacao de senha por e-mail ainda nao esta implementada; um administrador
+  pode redefinir a senha.
 - Existem apenas dois perfis: Administrador e Usuário. Administradores podem
   criar e gerenciar contas e consultar/gerenciar todas as infraestruturas.
   Usuários podem criar e gerenciar seus próprios racks, equipamentos, pontos
   de rede, certificações e itens/configuração da BOM em "Minha infraestrutura".
   Os dados de cada usuário são isolados no servidor. A BOM apresenta a média
-  simples dos custos unitários dos materiais e o custo total estimado
-  (quantidade × custo unitário).
+  custo total estimado (quantidade × custo unitário).
 - Cada usuário cadastra seus próprios locais na aba "Locais"; os racks
   selecionam um local já cadastrado. Nomes repetidos ignorando acentos,
   espaços e pontuação são bloqueados. Switches e patch panels exigem um rack.
@@ -27,16 +26,15 @@ de senha, sessao persistente "lembrar de mim").
   valores são estimativas para planejamento. A lista de referências ao final
   mostra apenas os materiais adicionados à BOM; confira a cotação e ajuste o
   preço unitário antes de usar o orçamento.
-- Ainda **nao** implementado (proximos turnos, seguindo a Prioridade 2-5 da
-  especificacao): geracao de etiquetas, metricas detalhadas e central de ajuda.
+- A geracao de etiquetas e metricas detalhadas ainda nao esta implementada.
   O painel inicial mostra contagens do inventario, certificacoes e itens da
-  BOM. O schema do banco (`prisma/schema.prisma`) ja modela esses dados.
+  BOM; a Central de Ajuda ja esta disponivel.
 - Icones do PWA (`public/icons/icon-192.png`, `icon-512.png`) sao referencias
   no manifest mas os arquivos de imagem ainda precisam ser gerados/adicionados.
 
 ## Stack
 
-- **Next.js 14** (App Router) + **TypeScript** — frontend e backend no mesmo
+- **Next.js 16** (App Router) + **TypeScript** — frontend e backend no mesmo
   projeto (API Routes), o que atende ao requisito de site e PWA serem a
   mesma aplicacao.
 - **Prisma** + **PostgreSQL** — banco de dados e modelos.
@@ -51,19 +49,18 @@ de senha, sessao persistente "lembrar de mim").
 npm install
 cp .env.example .env   # preencher DATABASE_URL, AUTH_SECRET, etc.
 npm run db:push        # cria as tabelas no banco
+npm run db:protect-developer  # protege a conta inicial no banco
 npm run dev
 ```
 
 Acesse `http://localhost:3000`. A primeira conta criada em `/register` recebe
-automaticamente o papel de Administrador; as seguintes recebem o papel de
-Usuário. Os perfis podem ser alterados por um administrador.
+automaticamente os papéis de Administrador e Desenvolvedor; as seguintes
+recebem o papel de Usuário. A conta de Desenvolvedor não pode ser rebaixada ou
+excluída, inclusive diretamente no banco. Os perfis das demais contas podem ser
+alterados por um administrador.
 
-Na criacao da conta, a pessoa cadastra uma pergunta e uma resposta de
-recuperacao. A resposta e armazenada como hash. Contas antigas podem cadastrar
-ou atualizar esses dados na secao "Seguranca da conta" enquanto estiverem
-conectadas; se perderem o acesso antes disso, um administrador precisa redefinir
-a senha. Perguntas pessoais nao equivalem a verificacao por e-mail: use uma
-resposta que nao seja publica nem facil de adivinhar.
+Se uma pessoa perder o acesso, um administrador precisa redefinir a senha. A
+recuperacao automatica por e-mail ainda nao esta disponivel.
 
 ## Hospedagem / Deploy (Secao 27 da especificacao)
 
@@ -118,6 +115,9 @@ administradores; a partir da atualização, os novos registros ficam associados
 Depois de publicar uma versão que altera o `schema.prisma`, execute `npm run
 db:push` com `DATABASE_URL` apontando para o banco usado pela aplicação; sem
 isso, o banco não terá as colunas de proprietário necessárias ao painel.
+Depois de atualizar o schema, execute `npm run db:protect-developer` com a
+mesma `DATABASE_URL` para instalar a proteção SQL da conta de desenvolvedor.
+Esse comando é idempotente e deve ser executado também no banco de produção.
 
 A recuperacao por pergunta adiciona colunas opcionais para pergunta, hash da
 resposta e controle temporario de tentativas na tabela `users`. Contas antigas

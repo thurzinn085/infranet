@@ -29,13 +29,6 @@ export function useAuthMode(initialMode: AuthMode) {
   }, [mode]);
 
   useEffect(() => {
-    const requestedMode = new URLSearchParams(window.location.search).get("modo");
-    if (requestedMode === "entrar" || requestedMode === "cadastro") {
-      const nextMode = requestedMode === "entrar" ? "login" : "signup";
-      setModeState(nextMode);
-      setContentMode(nextMode);
-    }
-
     return () => {
       if (timer.current) clearTimeout(timer.current);
     };

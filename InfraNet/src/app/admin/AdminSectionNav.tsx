@@ -17,7 +17,6 @@ export default function AdminSectionNav({
 }) {
   const navRef = useRef<HTMLElement>(null);
   const linkRefs = useRef(new Map<string, HTMLAnchorElement>());
-  const [selectedSection, setSelectedSection] = useState(activeSection);
   const [marker, setMarker] = useState({
     x: 0,
     y: 0,
@@ -27,12 +26,8 @@ export default function AdminSectionNav({
   });
 
   useLayoutEffect(() => {
-    setSelectedSection(activeSection);
-  }, [activeSection]);
-
-  useLayoutEffect(() => {
     const nav = navRef.current;
-    const link = linkRefs.current.get(selectedSection);
+    const link = linkRefs.current.get(activeSection);
     if (!nav || !link) return;
 
     const updateMarker = () => {
@@ -61,7 +56,7 @@ export default function AdminSectionNav({
       observer.disconnect();
       window.removeEventListener("resize", updateMarker);
     };
-  }, [selectedSection, sections]);
+  }, [activeSection, sections]);
 
   return (
     <nav
@@ -90,23 +85,22 @@ export default function AdminSectionNav({
             else linkRefs.current.delete(item.id);
           }}
           href={`/admin?section=${item.id}`}
-          aria-current={selectedSection === item.id ? "page" : undefined}
-          onClick={() => setSelectedSection(item.id)}
+          aria-current={activeSection === item.id ? "page" : undefined}
           className={`group flex shrink-0 items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition duration-200 hover:-translate-y-px ${
-            selectedSection === item.id
+            activeSection === item.id
               ? "border-brand-700 bg-brand-50 text-brand-800 shadow-sm ring-1 ring-inset ring-brand-200"
               : "border-transparent text-ink-700 hover:bg-ink-100"
           }`}
         >
           <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md transition-colors ${
-            selectedSection === item.id
+            activeSection === item.id
               ? "bg-brand-700 text-white"
               : "bg-ink-100 text-ink-500 group-hover:bg-white group-hover:text-ink-700"
           }`}>
             <SectionIcon name={item.id} />
           </span>
           <span className="flex-1">{item.label}</span>
-          {selectedSection === item.id && <span aria-hidden="true" className="text-lg leading-none text-brand-700">›</span>}
+          {activeSection === item.id && <span aria-hidden="true" className="text-lg leading-none text-brand-700">›</span>}
         </Link>
       ))}
     </nav>

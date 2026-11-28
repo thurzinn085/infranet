@@ -11,9 +11,11 @@ const buttonClass =
 
 type Props = {
   action: (formData: FormData) => void | Promise<void>;
+  ownerAccounts?: { id: string; label: string }[];
+  defaultOwnerId?: string;
 };
 
-export default function BomItemForm({ action }: Props) {
+export default function BomItemForm({ action, ownerAccounts, defaultOwnerId }: Props) {
   const [selectedId, setSelectedId] = useState("");
   const [name, setName] = useState("");
   const [unit, setUnit] = useState("");
@@ -76,6 +78,14 @@ export default function BomItemForm({ action }: Props) {
           ))}
         </select>
       </label>
+      {ownerAccounts && ownerAccounts.length > 0 && (
+        <label className="flex min-w-0 flex-col gap-1 text-xs font-medium text-ink-700">
+          Conta responsável
+          <select name="ownerId" defaultValue={defaultOwnerId} className={inputClass} required>
+            {ownerAccounts.map((account) => <option key={account.id} value={account.id}>{account.label}</option>)}
+          </select>
+        </label>
+      )}
       <label className="flex min-w-0 flex-col gap-1 text-xs font-medium text-ink-700">
         Nome do material
         <input

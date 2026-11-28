@@ -71,7 +71,8 @@ export async function createSession(userId: string, rememberMe: boolean) {
   // O token real fica no cookie httpOnly; o JWT so referencia a sessao.
   const cookieValue = `${jwt}.${rawToken}`;
 
-  cookies().set(COOKIE_NAME, cookieValue, {
+  const cookieStore = await cookies();
+  cookieStore.set(COOKIE_NAME, cookieValue, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
@@ -83,7 +84,8 @@ export async function createSession(userId: string, rememberMe: boolean) {
 }
 
 export async function destroyCurrentSession() {
-  const raw = cookies().get(COOKIE_NAME)?.value;
+  const cookieStore = await cookies();
+  const raw = cookieStore.get(COOKIE_NAME)?.value;
   if (raw) {
     const parsed = splitSessionCookie(raw);
     if (parsed) {
@@ -94,45 +96,46 @@ export async function destroyCurrentSession() {
       });
     }
   }
-  cookies().delete(COOKIE_NAME);
+  cookieStore.delete(COOKIE_NAME);
 }
 
 // Valida o cookie de sessao atual: verifica assinatura do JWT, confere que o
 // hash do token bate com o que esta no banco, e que a sessao nao expirou nem
 // foi revogada. Retorna o usuario autenticado ou null.
 export async function getCurrentUser(): Promise<SessionUser | null> {
-  const raw = cookies().get(COOKIE_NAME)?.value;
+  const raw = (await cookies()).get(COOKIE_NAME)?.value;
   if (!raw) return null;
 
   const parsed = splitSessionCookie(raw);
   if (!parsed) return null;
 
+  const secret = getSecret();
+  let sessionId: unknown;
   try {
-    const { payload } = await jwtVerify(parsed.jwt, getSecret());
-    const sessionId = payload.sid as string;
-
-    const session = await db.session.findUnique({
-      where: { id: sessionId },
-      include: { user: true },
-    });
-
-    if (!session) return null;
-    if (session.revokedAt) return null;
-    if (session.expiresAt < new Date()) return null;
-    if (session.tokenHash !== hashToken(parsed.rawToken)) return null;
-
-    const { user } = session;
-    return {
-      id: user.id,
-      firstName: user.firstName,
-      lastName: user.lastName,
-      email: user.email,
-      role: normalizeRole(user.role),
-      isDeveloper: user.isDeveloper,
-    };
+    const { payload } = await jwtVerify(parsed.jwt, secret);
+    sessionId = payload.sid;
   } catch {
-    // Token invalido ou expirado — trata como "nao autenticado" em vez de
-    // expor detalhes tecnicos ao usuario.
     return null;
   }
+  if (typeof sessionId !== "string") return null;
+
+  const session = await db.session.findUnique({
+    where: { id: sessionId },
+    include: { user: true },
+  });
+
+  if (!session) return null;
+  if (session.revokedAt) return null;
+  if (session.expiresAt < new Date()) return null;
+  if (session.tokenHash !== hashToken(parsed.rawToken)) return null;
+
+  const { user } = session;
+  return {
+    id: user.id,
+    firstName: user.firstName,
+    lastName: user.lastName,
+    email: user.email,
+    role: normalizeRole(user.role),
+    isDeveloper: user.isDeveloper,
+  };
 }

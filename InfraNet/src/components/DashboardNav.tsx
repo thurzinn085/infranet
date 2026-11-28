@@ -1,38 +1,42 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useLayoutEffect, useRef, useState } from "react";
 
 type Role = "USER" | "ADMIN";
 
+const adminLinks = [
+  { href: "/dashboard", label: "Dashboard", key: "dashboard" },
+  { href: "/admin?section=infrastructures", label: "Infraestruturas", key: "infrastructures" },
+  { href: "/admin?section=users", label: "Usuários", key: "users" },
+  { href: "/admin?section=locations", label: "Localizações", key: "locations" },
+  { href: "/admin?section=bom", label: "BOM", key: "bom" },
+];
+
+const userLinks = [
+  { href: "/dashboard", label: "Dashboard", key: "dashboard" },
+  { href: "/admin?section=locations", label: "Localizações", key: "locations" },
+  { href: "/admin?section=racks", label: "Infraestrutura", key: "infrastructure" },
+  { href: "/admin?section=bom", label: "BOM", key: "bom" },
+  { href: "/help", label: "Ajuda", key: "help" },
+];
+
 export default function DashboardNav({ role }: { role: Role }) {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const navRef = useRef<HTMLElement>(null);
   const linkRefs = useRef(new Map<string, HTMLAnchorElement>());
   const [marker, setMarker] = useState({ x: 0, y: 0, width: 3, height: 0, visible: false });
-  const links = role === "ADMIN"
-    ? [
-        { href: "/dashboard", label: "Dashboard", key: "dashboard" },
-        { href: "/admin?section=infrastructures", label: "Infraestruturas", key: "infrastructures" },
-        { href: "/admin?section=users", label: "Usuários", key: "users" },
-        { href: "/admin?section=locations", label: "Localizações", key: "locations" },
-        { href: "/admin?section=bom", label: "BOM", key: "bom" },
-      ]
-    : [
-        { href: "/dashboard", label: "Dashboard", key: "dashboard" },
-        { href: "/admin?section=locations", label: "Localizações", key: "locations" },
-        { href: "/admin?section=racks", label: "Infraestrutura", key: "infrastructure" },
-        { href: "/admin?section=bom", label: "BOM", key: "bom" },
-        { href: "/help", label: "Ajuda", key: "help" },
-      ];
+  const links = role === "ADMIN" ? adminLinks : userLinks;
 
   useLayoutEffect(() => {
+    const currentSection = searchParams.get("section");
     const activeKey = pathname === "/help"
       ? "help"
       : pathname === "/dashboard"
         ? "dashboard"
-        : links.find((link) => typeof window !== "undefined" && window.location.search.includes(link.key))?.key ?? "dashboard";
+        : links.find((link) => link.href.endsWith(`section=${currentSection}`))?.key ?? "dashboard";
     const nav = navRef.current;
     const link = linkRefs.current.get(activeKey);
     if (!nav || !link) return;
@@ -52,7 +56,7 @@ export default function DashboardNav({ role }: { role: Role }) {
     updateMarker();
     window.addEventListener("resize", updateMarker);
     return () => window.removeEventListener("resize", updateMarker);
-  }, [pathname, role]);
+  }, [links, pathname, role, searchParams]);
 
   return (
     <aside className="dashboard-sidebar">

@@ -5,7 +5,16 @@ import { verifyPassword } from "@/lib/password";
 import { createSession, normalizeRole } from "@/lib/auth";
 
 export async function POST(req: NextRequest) {
-  const parsed = loginSchema.safeParse(await req.json());
+  let body: unknown;
+  try {
+    body = await req.json();
+  } catch (error) {
+    if (error instanceof SyntaxError) {
+      return NextResponse.json({ error: "Corpo JSON inválido." }, { status: 400 });
+    }
+    throw error;
+  }
+  const parsed = loginSchema.safeParse(body);
 
   if (!parsed.success) {
     return NextResponse.json({ error: "Dados invalidos." }, { status: 400 });

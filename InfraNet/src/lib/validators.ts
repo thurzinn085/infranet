@@ -7,11 +7,13 @@ const passwordSchema = z
     message: "A senha nao atende aos requisitos minimos.",
   });
 
+const emailSchema = z.string().trim().toLowerCase().email("Informe um e-mail valido.");
+
 export const registerSchema = z
   .object({
     firstName: z.string().trim().min(1, "Informe seu nome."),
     lastName: z.string().trim().optional(),
-    email: z.string().trim().email("Informe um e-mail valido."),
+    email: emailSchema,
     password: passwordSchema,
     confirmPassword: z.string(),
   })
@@ -21,7 +23,7 @@ export const registerSchema = z
   });
 
 export const loginSchema = z.object({
-  email: z.string().trim().email("Informe um e-mail valido."),
+  email: emailSchema,
   password: z.string().min(1, "Informe sua senha."),
   rememberMe: z.boolean().optional().default(false),
 });

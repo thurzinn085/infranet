@@ -1,10 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
+import { Prisma, Role } from "@prisma/client";
 import { db } from "@/lib/db";
 import { registerSchema } from "@/lib/validators";
 import { hashPassword } from "@/lib/password";
 
 export async function POST(req: NextRequest) {
-  const body = await req.json();
+  let body: unknown;
+  try {
+    body = await req.json();
+  } catch (error) {
+    if (error instanceof SyntaxError) {
+      return NextResponse.json({ error: "Corpo JSON inválido." }, { status: 400 });
+    }
+    throw error;
+  }
   const parsed = registerSchema.safeParse(body);
 
   if (!parsed.success) {
@@ -16,33 +25,46 @@ export async function POST(req: NextRequest) {
 
   const { firstName, lastName, email, password } = parsed.data;
 
-  const existing = await db.user.findUnique({ where: { email } });
-  if (existing) {
-    return NextResponse.json(
-      { error: "Já existe uma conta cadastrada com este e-mail." },
-      { status: 409 }
-    );
-  }
-
-  // Regra de negocio critica: a PRIMEIRA conta do sistema recebe ADMIN
-  // automaticamente. Isso e decidido aqui, no backend, consultando o banco —
-  // nunca a partir de um valor enviado pelo cliente.
-  const userCount = await db.user.count();
-  const isDeveloper = userCount === 0;
-  const role = isDeveloper ? "ADMIN" : "LEITOR";
-
   const passwordHash = await hashPassword(password);
 
-  await db.user.create({
-    data: {
-      firstName,
-      lastName,
-      email,
-      passwordHash,
-      role,
-      isDeveloper,
-    },
-  });
+  try {
+    const user = await db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(1481510504)`;
+
+      if (await tx.user.findUnique({ where: { email }, select: { id: true } })) {
+        return null;
+      }
+
+      const isDeveloper = (await tx.user.count()) === 0;
+      return tx.user.create({
+        data: {
+          firstName,
+          lastName,
+          email,
+          passwordHash,
+          role: isDeveloper ? Role.ADMIN : Role.LEITOR,
+          isDeveloper,
+        },
+      });
+    });
+
+    if (!user) {
+      return NextResponse.json(
+        { error: "Já existe uma conta cadastrada com este e-mail." },
+        { status: 409 }
+      );
+    }
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      if (await db.user.findUnique({ where: { email }, select: { id: true } })) {
+        return NextResponse.json(
+          { error: "Já existe uma conta cadastrada com este e-mail." },
+          { status: 409 }
+        );
+      }
+    }
+    throw error;
+  }
 
   return NextResponse.json({
     message: "Conta criada com sucesso.",
