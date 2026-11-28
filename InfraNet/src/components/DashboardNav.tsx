@@ -1,0 +1,92 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useLayoutEffect, useRef, useState } from "react";
+
+type Role = "USER" | "ADMIN";
+
+export default function DashboardNav({ role }: { role: Role }) {
+  const pathname = usePathname();
+  const navRef = useRef<HTMLElement>(null);
+  const linkRefs = useRef(new Map<string, HTMLAnchorElement>());
+  const [marker, setMarker] = useState({ x: 0, y: 0, width: 3, height: 0, visible: false });
+  const links = role === "ADMIN"
+    ? [
+        { href: "/dashboard", label: "Dashboard", key: "dashboard" },
+        { href: "/admin?section=infrastructures", label: "Infraestruturas", key: "infrastructures" },
+        { href: "/admin?section=users", label: "Usuários", key: "users" },
+        { href: "/admin?section=locations", label: "Localizações", key: "locations" },
+        { href: "/admin?section=bom", label: "BOM", key: "bom" },
+      ]
+    : [
+        { href: "/dashboard", label: "Dashboard", key: "dashboard" },
+        { href: "/admin?section=locations", label: "Localizações", key: "locations" },
+        { href: "/admin?section=racks", label: "Infraestrutura", key: "infrastructure" },
+        { href: "/admin?section=bom", label: "BOM", key: "bom" },
+        { href: "/help", label: "Ajuda", key: "help" },
+      ];
+
+  useLayoutEffect(() => {
+    const activeKey = pathname === "/help"
+      ? "help"
+      : pathname === "/dashboard"
+        ? "dashboard"
+        : links.find((link) => typeof window !== "undefined" && window.location.search.includes(link.key))?.key ?? "dashboard";
+    const nav = navRef.current;
+    const link = linkRefs.current.get(activeKey);
+    if (!nav || !link) return;
+
+    const updateMarker = () => {
+      const navRect = nav.getBoundingClientRect();
+      const linkRect = link.getBoundingClientRect();
+      const isDesktop = window.matchMedia("(min-width: 768px)").matches;
+      setMarker({
+        x: isDesktop ? linkRect.left - navRect.left : linkRect.left - navRect.left + (linkRect.width - 26) / 2,
+        y: isDesktop ? linkRect.top - navRect.top + 8 : navRect.height - 5,
+        width: isDesktop ? 3 : 26,
+        height: isDesktop ? linkRect.height - 16 : 3,
+        visible: true,
+      });
+    };
+    updateMarker();
+    window.addEventListener("resize", updateMarker);
+    return () => window.removeEventListener("resize", updateMarker);
+  }, [pathname, role]);
+
+  return (
+    <aside className="dashboard-sidebar">
+      <nav ref={navRef} aria-label="Navegação principal" className="dashboard-nav relative">
+        <Link href="/dashboard" className="dashboard-brand" aria-label="InfraNet, voltar ao painel">
+          <span className="dashboard-brand-mark" aria-hidden="true">I</span>
+          <span>InfraNet</span>
+        </Link>
+        <span
+          aria-hidden="true"
+          className="dashboard-nav-marker"
+          style={{
+            width: marker.width,
+            height: marker.height,
+            transform: `translate3d(${marker.x}px, ${marker.y}px, 0)`,
+            opacity: marker.visible ? 1 : 0,
+          }}
+        />
+        <div className="dashboard-nav-links">
+          {links.map((item) => (
+            <Link
+              key={item.key}
+              ref={(node) => {
+                if (node) linkRefs.current.set(item.key, node);
+                else linkRefs.current.delete(item.key);
+              }}
+              href={item.href}
+              className="dashboard-nav-link"
+            >
+              {item.label}
+            </Link>
+          ))}
+        </div>
+      </nav>
+    </aside>
+  );
+}

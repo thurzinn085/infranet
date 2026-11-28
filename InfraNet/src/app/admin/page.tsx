@@ -265,12 +265,21 @@ export default async function AdminPage({
               <details key={account.id} className="rounded-md border border-line p-3">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
                   <span>
-                    <span className="block font-medium text-ink-900">{account.firstName} {account.lastName}</span>
+                    <span className="block font-medium text-ink-900">
+                      {account.firstName} {account.lastName}
+                      {account.isDeveloper && <span className="ml-2 rounded-full border border-blue-400/30 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-blue-300">Desenvolvedor</span>}
+                    </span>
                     <span className="text-sm text-ink-500">{account.email} · {roleLabel(normalizeRole(account.role))}</span>
                   </span>
                   <span className="text-sm font-medium text-ink-700">Editar <span aria-hidden="true">⌄</span></span>
                 </summary>
                 <div className="mt-4 space-y-3 border-t border-line pt-4">
+                  {account.isDeveloper && account.id !== user.id ? (
+                    <p className="rounded-md border border-blue-400/20 bg-blue-400/5 p-3 text-sm text-ink-600">
+                      Conta protegida do desenvolvedor. Apenas o próprio desenvolvedor pode alterar seus dados ou senha.
+                    </p>
+                  ) : (
+                  <>
                   <form action={updateUser} className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
                     <input type="hidden" name="id" value={account.id} />
                     <Field name="firstName" label="Nome" defaultValue={account.firstName} required />
@@ -290,6 +299,8 @@ export default async function AdminPage({
                       <ConfirmButton message={`Excluir a conta ${account.email}?`}>Excluir</ConfirmButton>
                     </form>
                   </div>
+                  </>
+                  )}
                 </div>
               </details>
             ))}

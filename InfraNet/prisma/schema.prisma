@@ -21,6 +21,7 @@ model User {
   email                       String    @unique
   passwordHash                String
   role                        Role      @default(LEITOR)
+  isDeveloper                 Boolean   @default(false)
   createdAt                   DateTime  @default(now())
   updatedAt                   DateTime  @updatedAt
 

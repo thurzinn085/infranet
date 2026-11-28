@@ -37,6 +37,7 @@ export type SessionUser = {
   lastName: string | null;
   email: string;
   role: "ADMIN" | "USER";
+  isDeveloper: boolean;
 };
 
 export function normalizeRole(role: Role): "ADMIN" | "USER" {
@@ -127,6 +128,7 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
       lastName: user.lastName,
       email: user.email,
       role: normalizeRole(user.role),
+      isDeveloper: user.isDeveloper,
     };
   } catch {
     // Token invalido ou expirado — trata como "nao autenticado" em vez de

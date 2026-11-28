@@ -193,8 +193,14 @@ export async function updateUser(formData: FormData) {
   }
 
   const error = await db.$transaction(async (tx) => {
-    const target = await tx.user.findUnique({ where: { id }, select: { role: true } });
+    const target = await tx.user.findUnique({ where: { id }, select: { role: true, isDeveloper: true } });
     if (!target) return "Usuário não encontrado.";
+    if (target.isDeveloper && role !== Role.ADMIN) {
+      return "A conta do desenvolvedor deve permanecer administradora.";
+    }
+    if (target.isDeveloper && id !== admin.id) {
+      return "A conta do desenvolvedor não pode ser alterada por outro administrador.";
+    }
     if (id === admin.id && role !== Role.ADMIN) {
       return "Não é possível remover seu próprio perfil de administrador.";
     }
@@ -219,8 +225,9 @@ export async function deleteUser(formData: FormData) {
   if (parsed.data.id === admin.id) report("error", "Você não pode excluir sua própria conta.");
 
   const error = await db.$transaction(async (tx) => {
-    const target = await tx.user.findUnique({ where: { id: parsed.data.id }, select: { role: true } });
+    const target = await tx.user.findUnique({ where: { id: parsed.data.id }, select: { role: true, isDeveloper: true } });
     if (!target) return "Usuário não encontrado.";
+    if (target.isDeveloper) return "A conta do desenvolvedor é protegida e não pode ser excluída.";
     if (target.role === Role.ADMIN && await tx.user.count({ where: { role: Role.ADMIN } }) <= 1) {
       return "Não é possível excluir o último administrador.";
     }
@@ -232,12 +239,20 @@ export async function deleteUser(formData: FormData) {
 }
 
 export async function resetUserPassword(formData: FormData) {
-  await requireAdmin();
+  const admin = await requireAdmin();
   const parsed = z.object({
     id: idSchema,
     password: z.string().refine(isPasswordValid, "Use 6 caracteres, uma letra maiúscula e um número."),
   }).safeParse(Object.fromEntries(formData));
   if (!parsed.success) report("error", parsed.error.issues[0]?.message ?? "Senha inválida.");
+
+  const target = await db.user.findUnique({
+    where: { id: parsed.data.id },
+    select: { isDeveloper: true },
+  });
+  if (target?.isDeveloper && parsed.data.id !== admin.id) {
+    report("error", "A senha da conta do desenvolvedor só pode ser alterada pelo próprio desenvolvedor.");
+  }
 
   const passwordHash = await hashPassword(parsed.data.password);
   await db.$transaction([
