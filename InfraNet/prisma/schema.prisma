@@ -19,6 +19,7 @@ model User {
   firstName                   String
   lastName                    String?
   email                       String    @unique
+  emailVerified               Boolean   @default(true)
   passwordHash                String
   role                        Role      @default(LEITOR)
   isDeveloper                 Boolean   @default(false)
@@ -26,6 +27,7 @@ model User {
   updatedAt                   DateTime  @updatedAt
 
   sessions       Session[]
+  emailVerifications EmailVerification[]
   passwordResets PasswordReset[]
   racks          Rack[]
   switches       Switch[]
@@ -36,6 +38,20 @@ model User {
   locations      InfrastructureLocation[]
 
   @@map("users")
+}
+
+model EmailVerification {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("email_verifications")
 }
 
 model Session {

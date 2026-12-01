@@ -6,9 +6,15 @@ import LoginForm from "@/components/auth/LoginForm";
 import SignupForm from "@/components/auth/SignupForm";
 import { AuthMode, useAuthMode } from "@/components/auth/useAuthMode";
 
-export default function AuthShell({ initialMode }: { initialMode: AuthMode }) {
+export default function AuthShell({
+  initialMode,
+  initialNotice,
+}: {
+  initialMode: AuthMode;
+  initialNotice?: string | null;
+}) {
   const { mode, contentMode, setMode } = useAuthMode(initialMode);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(initialNotice ?? null);
   const [formHeight, setFormHeight] = useState<number | null>(null);
   const frameRef = useRef<HTMLDivElement>(null);
   const loginContentRef = useRef<HTMLDivElement>(null);
@@ -42,7 +48,7 @@ export default function AuthShell({ initialMode }: { initialMode: AuthMode }) {
   } as CSSProperties;
 
   function registerComplete() {
-    setNotice("Conta criada. Entre com suas novas credenciais.");
+    setNotice("Conta criada. Enviamos um link de confirmação para seu e-mail.");
     setMode("login");
   }
 

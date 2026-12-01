@@ -32,6 +32,12 @@ export async function POST(req: NextRequest) {
   if (!passwordOk) {
     return NextResponse.json(genericError, { status: 401 });
   }
+  if (!user.emailVerified) {
+    return NextResponse.json(
+      { error: "Confirme seu e-mail antes de entrar.", code: "EMAIL_NOT_VERIFIED" },
+      { status: 403 }
+    );
+  }
 
   await createSession(user.id, rememberMe);
 

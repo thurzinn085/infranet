@@ -1,16 +1,16 @@
 # InfraNet
 
 Sistema de gestao da infraestrutura de rede estruturada — site e PWA no mesmo
-projeto (Next.js), com autenticacao completa (login, cadastro, recuperacao
-de senha, sessao persistente "lembrar de mim").
+projeto (Next.js), com autenticacao completa (login, cadastro com confirmacao
+de e-mail, recuperacao de senha por e-mail e sessao persistente "lembrar de mim").
 
 ## Status atual
 
-- Login, cadastro sem confirmacao por e-mail, sessao com "lembrar de mim",
+- Login, cadastro com confirmacao por e-mail, sessao com "lembrar de mim",
   primeira conta = Administrador e Desenvolvedor (decidido no backend),
   mostrar/ocultar senha e PWA instalavel (manifest + service worker).
-  Recuperacao de senha por e-mail ainda nao esta implementada; um administrador
-  pode redefinir a senha.
+- A recuperacao de senha envia um link temporario por e-mail; tokens expiram e
+  so podem ser usados uma vez.
 - Existem apenas dois perfis: Administrador e Usuário. Administradores podem
   criar e gerenciar contas e consultar/gerenciar todas as infraestruturas.
   Usuários podem criar e gerenciar seus próprios racks, equipamentos, pontos
@@ -40,6 +40,7 @@ de senha, sessao persistente "lembrar de mim").
 - **Prisma** + **PostgreSQL** — banco de dados e modelos.
 - **bcryptjs** — hash de senhas e respostas de recuperacao.
 - **jose** — assinatura dos tokens de sessao (JWT).
+- **Resend** — envio de e-mails de confirmação e redefinição de senha.
 - **Tailwind CSS** — estilos.
 - **zod** — validacao de formularios no frontend e no backend.
 
@@ -89,6 +90,8 @@ Next.js full-stack, o mesmo codigo roda em dev e em producao.
 4. Em "Environment Variables", configure:
    - `DATABASE_URL` (do Neon)
    - `AUTH_SECRET` (gere uma string aleatoria longa, ex: `openssl rand -base64 32`)
+   - `RESEND_API_KEY` (chave da API do Resend)
+   - `EMAIL_FROM` (remetente de um dominio verificado no Resend, ex: `InfraNet <no-reply@seudominio.com>`)
    - `APP_URL` (o dominio que a Vercel vai gerar, ex: `https://infranet.vercel.app`)
 5. Antes do primeiro deploy funcionar de ponta a ponta, rode
    `npx prisma db push` apontando para a `DATABASE_URL` de producao (pode ser
@@ -119,11 +122,12 @@ Depois de atualizar o schema, execute `npm run db:protect-developer` com a
 mesma `DATABASE_URL` para instalar a proteção SQL da conta de desenvolvedor.
 Esse comando é idempotente e deve ser executado também no banco de produção.
 
-A recuperacao por pergunta adiciona colunas opcionais para pergunta, hash da
-resposta e controle temporario de tentativas na tabela `users`. Contas antigas
-continuam validas, mas precisam configurar pergunta e resposta na secao
-"Seguranca da conta" antes de poderem usar a recuperacao. Execute `npm run
-db:push` contra o banco da aplicacao antes de publicar esta versao.
+A confirmacao de e-mail e a redefinicao de senha usam links temporarios enviados
+pelo Resend. Contas existentes continuam verificadas; novos cadastros precisam
+confirmar o endereco antes do primeiro login. Configure `RESEND_API_KEY`,
+`EMAIL_FROM` com um remetente verificado no Resend e `APP_URL`. Antes de publicar,
+execute `npm run db:push` contra o banco da aplicacao para adicionar o estado de
+verificacao e a tabela de tokens.
 
 ### Verificando se esta no ar
 

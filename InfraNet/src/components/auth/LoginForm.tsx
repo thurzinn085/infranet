@@ -22,12 +22,17 @@ export default function LoginForm({ notice, onSwitchToSignup }: Props) {
   const [password, setPassword] = useState("");
   const [rememberMe, setRememberMe] = useState(true);
   const [loading, setLoading] = useState(false);
+  const [resending, setResending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [actionMessage, setActionMessage] = useState<string | null>(null);
+  const [verificationNeeded, setVerificationNeeded] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
+    setActionMessage(null);
+    setVerificationNeeded(false);
     setFieldErrors({});
 
     const parsed = loginSchema.safeParse({ email, password, rememberMe });
@@ -49,6 +54,9 @@ export default function LoginForm({ notice, onSwitchToSignup }: Props) {
       const data = await response.json();
 
       if (!response.ok) {
+        if (response.status === 403 && data.code === "EMAIL_NOT_VERIFIED") {
+          setVerificationNeeded(true);
+        }
         setError(data.error ?? "Não foi possível entrar.");
         return;
       }
@@ -62,6 +70,29 @@ export default function LoginForm({ notice, onSwitchToSignup }: Props) {
     }
   }
 
+  async function resendVerification() {
+    setError(null);
+    setActionMessage(null);
+    setResending(true);
+    try {
+      const response = await fetch("/api/auth/resend-verification", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        setError(data.error ?? "Não foi possível reenviar o e-mail.");
+        return;
+      }
+      setActionMessage(data.message);
+    } catch {
+      setError("Falha de conexão. Verifique a internet e tente novamente.");
+    } finally {
+      setResending(false);
+    }
+  }
+
   return (
     <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5">
       {notice && (
@@ -72,6 +103,11 @@ export default function LoginForm({ notice, onSwitchToSignup }: Props) {
       {error && (
         <p role="alert" className="rounded-xl border border-white/30 bg-white/5 px-4 py-3 text-sm text-white">
           {error}
+        </p>
+      )}
+      {actionMessage && (
+        <p role="status" className="rounded-xl border border-[#C8FF00]/40 bg-[#C8FF00]/10 px-4 py-3 text-sm text-[#E8FF9A]">
+          {actionMessage}
         </p>
       )}
 
@@ -88,6 +124,8 @@ export default function LoginForm({ notice, onSwitchToSignup }: Props) {
         value={email}
         onChange={(event) => {
           setEmail(event.target.value);
+          setVerificationNeeded(false);
+          setActionMessage(null);
           setFieldErrors((current) => ({ ...current, email: "" }));
         }}
         error={fieldErrors.email}
@@ -105,6 +143,12 @@ export default function LoginForm({ notice, onSwitchToSignup }: Props) {
         }}
         error={fieldErrors.password}
       />
+
+      {verificationNeeded && (
+        <Button type="button" variant="secondary" loading={resending} onClick={resendVerification}>
+          Reenviar e-mail de confirmação
+        </Button>
+      )}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-[#d0d0d0]">

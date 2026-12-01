@@ -3,6 +3,7 @@ import { Prisma, Role } from "@prisma/client";
 import { db } from "@/lib/db";
 import { registerSchema } from "@/lib/validators";
 import { hashPassword } from "@/lib/password";
+import { sendVerificationEmail } from "@/lib/email";
 
 export async function POST(req: NextRequest) {
   let body: unknown;
@@ -26,6 +27,7 @@ export async function POST(req: NextRequest) {
   const { firstName, lastName, email, password } = parsed.data;
 
   const passwordHash = await hashPassword(password);
+  let createdUser: { id: string; email: string } | null = null;
 
   try {
     const user = await db.$transaction(async (tx) => {
@@ -41,6 +43,7 @@ export async function POST(req: NextRequest) {
           firstName,
           lastName,
           email,
+          emailVerified: false,
           passwordHash,
           role: isDeveloper ? Role.ADMIN : Role.LEITOR,
           isDeveloper,
@@ -54,6 +57,7 @@ export async function POST(req: NextRequest) {
         { status: 409 }
       );
     }
+    createdUser = { id: user.id, email: user.email };
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
       if (await db.user.findUnique({ where: { email }, select: { id: true } })) {
@@ -66,7 +70,20 @@ export async function POST(req: NextRequest) {
     throw error;
   }
 
-  return NextResponse.json({
-    message: "Conta criada com sucesso.",
-  });
+  if (!createdUser) throw new Error("A conta não foi criada.");
+
+  try {
+    await sendVerificationEmail(createdUser.id, createdUser.email, req.nextUrl.origin);
+  } catch (error) {
+    console.error(
+      "Falha ao enviar confirmação de e-mail:",
+      error instanceof Error ? error.message : "erro desconhecido"
+    );
+    return NextResponse.json(
+      { error: "A conta foi criada, mas não foi possível enviar o e-mail. Tente reenviar pela tela de login." },
+      { status: 503 }
+    );
+  }
+
+  return NextResponse.json({ message: "Conta criada. Verifique seu e-mail para ativá-la." });
 }

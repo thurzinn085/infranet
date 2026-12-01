@@ -128,6 +128,7 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
   if (session.revokedAt) return null;
   if (session.expiresAt < new Date()) return null;
   if (session.tokenHash !== hashToken(parsed.rawToken)) return null;
+  if (!session.user.emailVerified) return null;
 
   const { user } = session;
   return {
