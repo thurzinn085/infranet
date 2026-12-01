@@ -30,15 +30,25 @@ const adminSections = new Set([
   "bom",
 ]);
 
-async function currentAdminSection() {
+async function currentAdminContext() {
   const referer = (await headers()).get("referer");
   const query = referer?.split("?")[1]?.split("#")[0] ?? "";
-  const requestedSection = new URLSearchParams(query).get("section");
-  return requestedSection && adminSections.has(requestedSection) ? requestedSection : "racks";
+  const params = new URLSearchParams(query);
+  const requestedSection = params.get("section");
+  const context = new URLSearchParams({
+    section: requestedSection && adminSections.has(requestedSection) ? requestedSection : "locations",
+  });
+  const locationId = params.get("locationId")?.trim();
+  const location = params.get("location")?.trim();
+  const nextSection = params.get("nextSection");
+  if (locationId) context.set("locationId", locationId);
+  else if (location) context.set("location", location);
+  if (nextSection && adminSections.has(nextSection)) context.set("nextSection", nextSection);
+  return context.toString();
 }
 
 async function report(kind: "notice" | "error", message: string): Promise<never> {
-  redirect(`/admin?section=${await currentAdminSection()}&${kind}=${encodeURIComponent(message)}`);
+  redirect(`/admin?${await currentAdminContext()}&${kind}=${encodeURIComponent(message)}`);
 }
 
 async function requireAdmin() {
@@ -97,10 +107,10 @@ async function resolveSwitchPort(
   if (!switchId || portNumber === null) return await report("error", "Selecione o switch e informe o número da entrada.");
   const port = await db.switchPort.findFirst({
     where: { switchId, number: portNumber, switch: ownerScope(user) },
-    select: { id: true, switch: { select: { ownerId: true } } },
+    select: { id: true, switch: { select: { ownerId: true, rack: { select: { location: true } } } } },
   });
   if (!port) return await report("error", "Entrada não encontrada no switch selecionado.");
-  return { id: port.id, ownerId: port.switch.ownerId };
+  return { id: port.id, ownerId: port.switch.ownerId, location: port.switch.rack?.location ?? null };
 }
 
 async function resolvePatchPanelPort(
@@ -112,10 +122,10 @@ async function resolvePatchPanelPort(
   if (!patchPanelId || portNumber === null) return await report("error", "Selecione o patch panel e informe o número da entrada.");
   const port = await db.patchPanelPort.findFirst({
     where: { patchPanelId, number: portNumber, patchPanel: ownerScope(user) },
-    select: { id: true, patchPanel: { select: { ownerId: true } } },
+    select: { id: true, patchPanel: { select: { ownerId: true, rack: { select: { location: true } } } } },
   });
   if (!port) return await report("error", "Entrada não encontrada no patch panel selecionado.");
-  return { id: port.id, ownerId: port.patchPanel.ownerId };
+  return { id: port.id, ownerId: port.patchPanel.ownerId, location: port.patchPanel.rack?.location ?? null };
 }
 
 async function refreshAdmin(message: string) {
@@ -321,13 +331,17 @@ export async function deleteLocation(formData: FormData) {
 const rackFields = z.object({
   name: nameSchema,
   location: locationNameSchema,
+  ownerId: idSchema.optional(),
 });
 export async function createRack(formData: FormData) {
   const user = await requireUser();
   const parsed = rackFields.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return await report("error", "Informe um nome válido para o rack.");
-  await ensureLocationAccess(user, parsed.data.location, user.id);
-  await db.rack.create({ data: { ...parsed.data, ownerId: user.id } });
+  const ownerId = user.role === "ADMIN" ? parsed.data.ownerId ?? user.id : user.id;
+  await ensureLocationAccess(user, parsed.data.location, ownerId);
+  await db.rack.create({
+    data: { name: parsed.data.name, location: parsed.data.location, ownerId },
+  });
   await refreshAdmin("Rack criado.");
 }
 export async function updateRack(formData: FormData) {
@@ -490,6 +504,7 @@ export async function deletePatchPanel(formData: FormData) {
 
 const pointFields = z.object({
   code: nameSchema,
+  location: locationNameSchema,
   cableCategory: z.nativeEnum(CableCategory),
   patchPanelId: optionalId,
   patchPanelPortNumber: optionalPortNumber,
@@ -508,8 +523,8 @@ export async function createNetworkPoint(formData: FormData) {
   const ownerId = user.role === "ADMIN"
     ? parsed.data.ownerId === undefined ? user.id : parsed.data.ownerId
     : user.id;
+  if (!ownerId) return await report("error", "Selecione uma conta responsável para este ponto de rede.");
   if (
-    ownerId !== null &&
     user.role === "ADMIN" &&
     !(await db.user.findUnique({
       where: { id: ownerId },
@@ -534,6 +549,13 @@ export async function createNetworkPoint(formData: FormData) {
   if (switchPort && switchPort.ownerId !== ownerId) {
     return await report("error", "O switch selecionado pertence a outra conta.");
   }
+  await ensureLocationAccess(user, parsed.data.location, ownerId);
+  if (
+    (patchPanelPort && normalizeInfrastructureLocation(patchPanelPort.location ?? "") !== normalizeInfrastructureLocation(parsed.data.location)) ||
+    (switchPort && normalizeInfrastructureLocation(switchPort.location ?? "") !== normalizeInfrastructureLocation(parsed.data.location))
+  ) {
+    return await report("error", "Vincule o ponto a equipamentos do mesmo local selecionado.");
+  }
   if (patchPanelPort && await db.networkPoint.findFirst({
     where: { patchPanelPortId: patchPanelPort.id }, select: { id: true },
   })) return await report("error", "A porta do patch panel já está vinculada a outro ponto.");
@@ -543,7 +565,7 @@ export async function createNetworkPoint(formData: FormData) {
   await db.networkPoint.create({
     data: {
       code: parsed.data.code,
-      location: null,
+      location: parsed.data.location,
       cableCategory: parsed.data.cableCategory,
       patchPanelPortId: patchPanelPort?.id ?? null,
       switchPortId: switchPort?.id ?? null,
@@ -562,6 +584,7 @@ export async function updateNetworkPoint(formData: FormData) {
     select: { id: true, ownerId: true },
   });
   if (!existing) return await report("error", "Ponto não encontrado na sua infraestrutura.");
+  await ensureLocationAccess(user, data.location, existing.ownerId);
   if (await db.networkPoint.findFirst({
     where: { code: data.code, ownerId: existing.ownerId, id: { not: id } },
     select: { id: true },
@@ -578,6 +601,12 @@ export async function updateNetworkPoint(formData: FormData) {
   if (switchPortId && switchPortId.ownerId !== existing.ownerId) {
     return await report("error", "O switch selecionado pertence a outra conta.");
   }
+  if (
+    (patchPanelPortId && normalizeInfrastructureLocation(patchPanelPortId.location ?? "") !== normalizeInfrastructureLocation(data.location)) ||
+    (switchPortId && normalizeInfrastructureLocation(switchPortId.location ?? "") !== normalizeInfrastructureLocation(data.location))
+  ) {
+    return await report("error", "Vincule o ponto a equipamentos do mesmo local selecionado.");
+  }
   if (patchPanelPortId && await db.networkPoint.findFirst({
     where: { patchPanelPortId: patchPanelPortId.id, id: { not: id } }, select: { id: true },
   })) return await report("error", "A porta do patch panel já está vinculada a outro ponto.");
@@ -588,7 +617,7 @@ export async function updateNetworkPoint(formData: FormData) {
     where: { id },
     data: {
       code: data.code,
-      location: null,
+      location: data.location,
       cableCategory: data.cableCategory,
       patchPanelPortId: patchPanelPortId?.id ?? null,
       switchPortId: switchPortId?.id ?? null,

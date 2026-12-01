@@ -68,10 +68,10 @@ async function renderUserDashboard(user: NonNullable<Awaited<ReturnType<typeof g
         </section>
 
         <section className="mt-7 grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Resumo da infraestrutura">
-          <DashboardStat label="Racks" value={racks} href="/admin?section=racks" />
-          <DashboardStat label="Switches" value={switches} href="/admin?section=switches" />
-          <DashboardStat label="Patch Panels" value={patchPanels} href="/admin?section=patch-panels" />
-          <DashboardStat label="Pontos de Rede" value={networkPoints} href="/admin?section=network-points" />
+          <DashboardStat label="Racks" value={racks} href="/admin?section=locations&nextSection=racks" />
+          <DashboardStat label="Switches" value={switches} href="/admin?section=locations&nextSection=switches" />
+          <DashboardStat label="Patch Panels" value={patchPanels} href="/admin?section=locations&nextSection=patch-panels" />
+          <DashboardStat label="Pontos de Rede" value={networkPoints} href="/admin?section=locations&nextSection=network-points" />
         </section>
 
         <div className="mt-6 grid gap-5 xl:grid-cols-[minmax(0,1.15fr)_minmax(320px,.85fr)]">
@@ -79,7 +79,7 @@ async function renderUserDashboard(user: NonNullable<Awaited<ReturnType<typeof g
           <BomSummary itemCount={bomItems.length} subtotal={bomSubtotal} />
         </div>
 
-        <LocationsPanel locations={locations.map((location) => location.name)} />
+        <LocationsPanel locations={locations.map(({ id, name }) => ({ id, name }))} />
       </main>
     </div>
   );
@@ -133,11 +133,11 @@ async function renderAdminDashboard(user: NonNullable<Awaited<ReturnType<typeof 
         <section className="mt-7 grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Indicadores administrativos">
           <DashboardStat label="Localizações" value={locations} href="/admin?section=locations" />
           <DashboardStat label="Usuários" value={users} href="/admin?section=users" />
-          <DashboardStat label="Equipamentos" value={equipmentCount} href="/admin?section=infrastructures" />
+          <DashboardStat label="Equipamentos" value={equipmentCount} href="/admin?section=locations&nextSection=infrastructures" />
           <DashboardStat label="Materiais na BOM" value={bomItems} href="/admin?section=bom" />
         </section>
         <section className="mt-6 grid gap-3 sm:grid-cols-2">
-          <AdminAccessCard title="Infraestruturas" detail={`${racks} racks · ${switches} switches · ${patchPanels} patch panels`} href="/admin?section=infrastructures" />
+          <AdminAccessCard title="Infraestrutura por local" detail={`${racks} racks · ${switches} switches · ${patchPanels} patch panels`} href="/admin?section=locations&nextSection=infrastructures" />
           <AdminAccessCard title="Usuários" detail="Contas, perfis e acessos" href="/admin?section=users" />
           <AdminAccessCard title="Localizações" detail="Todos os locais cadastrados" href="/admin?section=locations" />
           <AdminAccessCard title="Materiais / BOM" detail="Itens e estimativas cadastradas" href="/admin?section=bom" />
@@ -161,7 +161,12 @@ function NetworkStatus({ passed, pending, failed, total, percent }: { passed: nu
   const pendingWidth = total ? (pending / total) * 100 : 0;
   const failedWidth = total ? (failed / total) * 100 : 0;
   return (
-    <section className="rounded-xl border border-line bg-white p-5 sm:p-6" aria-labelledby="network-status-heading">
+    <Link
+      href="/admin?section=locations&nextSection=certifications"
+      aria-label="Abrir certificações: escolha uma localização"
+      className="dashboard-interactive block rounded-xl"
+    >
+      <section className="h-full rounded-xl border border-line bg-white p-5 sm:p-6" aria-labelledby="network-status-heading">
       <p className="text-sm font-medium text-ink-500">Status da Rede</p>
       <div className="mt-4 flex flex-col items-center gap-5 sm:flex-row">
         <div
@@ -193,7 +198,8 @@ function NetworkStatus({ passed, pending, failed, total, percent }: { passed: nu
           </p>
         </div>
       </div>
-    </section>
+      </section>
+    </Link>
   );
 }
 
@@ -207,19 +213,21 @@ function StatusValue({ label, value, tone }: { label: string; value: number; ton
 
 function BomSummary({ itemCount, subtotal }: { itemCount: number; subtotal: number }) {
   return (
-    <section className="rounded-xl border border-line bg-white p-5 sm:p-6">
+    <Link href="/admin?section=bom" aria-label="Abrir materiais e BOM" className="dashboard-interactive block rounded-xl">
+      <section className="h-full rounded-xl border border-line bg-white p-5 sm:p-6">
       <p className="text-sm font-medium text-ink-500">Materiais / BOM</p>
       <h2 className="mt-2 text-xl font-semibold text-ink-900">Resumo existente</h2>
       <dl className="mt-5 grid grid-cols-2 gap-3">
         <div className="rounded-lg bg-ink-50 p-4"><dt className="text-xs text-ink-500">Itens</dt><dd className="mt-1 text-2xl font-semibold tabular-nums text-ink-900">{itemCount}</dd></div>
         <div className="rounded-lg bg-ink-50 p-4"><dt className="text-xs text-ink-500">Subtotal</dt><dd className="mt-1 text-lg font-semibold tabular-nums text-ink-900">R$ {subtotal.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</dd></div>
       </dl>
-      <Link href="/admin?section=bom" className="mt-5 inline-flex text-sm font-semibold text-brand-700">Abrir BOM →</Link>
-    </section>
+      <p className="mt-5 inline-flex text-sm font-semibold text-brand-700">Abrir BOM →</p>
+      </section>
+    </Link>
   );
 }
 
-function LocationsPanel({ locations }: { locations: string[] }) {
+function LocationsPanel({ locations }: { locations: { id: string; name: string }[] }) {
   return (
     <section className="mt-6 rounded-xl border border-line bg-white p-5 sm:p-6" aria-labelledby="locations-heading">
       <div className="flex items-end justify-between gap-4">
@@ -231,8 +239,8 @@ function LocationsPanel({ locations }: { locations: string[] }) {
       ) : (
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {locations.slice(0, 6).map((location) => (
-            <Link key={location} href={`/admin?section=racks&location=${encodeURIComponent(location)}`} className="dashboard-location dashboard-interactive flex min-h-20 items-center justify-between rounded-lg border border-line bg-ink-50 px-4 transition hover:border-brand-700">
-              <span className="font-medium text-ink-900">{location}</span><span aria-hidden="true" className="text-brand-700">→</span>
+            <Link key={location.id} href={`/admin?section=racks&locationId=${encodeURIComponent(location.id)}`} className="dashboard-location dashboard-interactive flex min-h-20 items-center justify-between rounded-lg border border-line bg-ink-50 px-4 transition hover:border-brand-700">
+              <span className="font-medium text-ink-900">{location.name}</span><span aria-hidden="true" className="text-brand-700">→</span>
             </Link>
           ))}
         </div>

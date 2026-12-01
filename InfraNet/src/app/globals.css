@@ -421,6 +421,7 @@ body {
   min-height: 48px;
   align-items: center;
   justify-content: flex-start;
+  gap: 10px;
   border-radius: 10px;
   padding: 10px 14px;
   text-align: left;
@@ -428,6 +429,16 @@ body {
   font-weight: 600;
   color: #a3a3a3;
   transition: color 220ms ease, background 220ms ease, transform 220ms ease;
+}
+
+.dashboard-nav-icon {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+.dashboard-nav-link > span:last-child {
+  min-width: 0;
 }
 
 .dashboard-nav-link:hover {
@@ -623,6 +634,7 @@ body {
   left: 3px;
   width: 13px;
   height: 13px;
+  transform: translateX(15px);
   border-radius: 50%;
   background: #f5f5f5;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
@@ -634,7 +646,7 @@ html[data-theme="light"] .theme-toggle-track {
 }
 
 html[data-theme="light"] .theme-toggle-thumb {
-  transform: translateX(15px);
+  transform: none;
   background: #fff;
 }
 
@@ -771,6 +783,23 @@ html[data-theme="light"] .app-canvas .text-ink-500 {
   color: #667085;
 }
 
+html[data-theme="light"] .app-canvas .text-brand-700,
+html[data-theme="light"] .app-canvas .text-brand-800 {
+  color: #3f6212;
+}
+
+html[data-theme="light"] .app-canvas .text-emerald-600 {
+  color: #047857;
+}
+
+html[data-theme="light"] .app-canvas .text-amber-500 {
+  color: #92400e;
+}
+
+html[data-theme="light"] .app-canvas .text-red-500 {
+  color: #b91c1c;
+}
+
 html[data-theme="light"] .dashboard-sidebar {
   border-color: rgba(23, 32, 51, 0.08);
   background: rgba(255, 255, 255, 0.9);
@@ -804,6 +833,11 @@ html[data-theme="light"] .theme-toggle {
   border-color: #dbe2ea;
   background: #fff;
   color: #667085;
+}
+
+html[data-theme="light"] .dashboard-page :is(a, button, summary):focus-visible,
+html[data-theme="light"] .dashboard-management :is(a, button, summary):focus-visible {
+  outline-color: #2563eb;
 }
 
 html[data-theme="light"] .admin-console {
@@ -848,6 +882,16 @@ html[data-theme="light"] .admin-console .text-ink-600 {
 
 html[data-theme="light"] .admin-console .text-ink-500 {
   color: #667085;
+}
+
+html[data-theme="light"] .admin-console .text-brand-700,
+html[data-theme="light"] .admin-console .text-brand-800,
+html[data-theme="light"] .admin-console .text-blue-300 {
+  color: #1d4ed8;
+}
+
+html[data-theme="light"] .admin-console .text-emerald-300 {
+  color: #047857;
 }
 
 html[data-theme="light"] .admin-console .dashboard-sidebar {

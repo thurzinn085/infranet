@@ -41,11 +41,26 @@ const inputClass =
   "min-w-0 rounded-md border border-line bg-white px-3 py-2 text-sm text-ink-900 outline-none transition focus:border-brand-600 focus:ring-2 focus:ring-brand-100";
 const buttonClass =
   "dashboard-interactive rounded-md bg-brand-700 px-4 py-2 text-sm font-medium text-white hover:bg-brand-800 focus:outline-none focus:ring-2 focus:ring-brand-600 focus:ring-offset-2";
+const locationScopedSections = new Set([
+  "infrastructures",
+  "racks",
+  "switches",
+  "patch-panels",
+  "network-points",
+  "certifications",
+]);
 
 export default async function AdminPage({
   searchParams,
 }: {
-  searchParams: Promise<{ section?: string; notice?: string; error?: string; location?: string }>;
+  searchParams: Promise<{
+    section?: string;
+    notice?: string;
+    error?: string;
+    location?: string;
+    locationId?: string;
+    nextSection?: string;
+  }>;
 }) {
   const params = await searchParams;
   const user = await getCurrentUser();
@@ -101,22 +116,62 @@ export default async function AdminPage({
   const section = availableSections.some((item) => item.id === params.section)
     ? params.section!
     : defaultSection;
-  const selectedLocation = section === "racks" ? params.location?.trim() : undefined;
-  const visibleRacks = selectedLocation
-    ? racks.filter((rack) => rack.location === selectedLocation)
-    : racks;
   const userLocations = locationRecords.filter((location) => location.ownerId === user.id);
-  const infrastructureOverview = user.role === Role.ADMIN
-    ? users.map((account) => ({
+  const availableLocations = user.role === Role.ADMIN ? locationRecords : userLocations;
+  const requestedNextSection = availableSections.some(
+    (item) => item.id === params.nextSection && locationScopedSections.has(item.id)
+  )
+    ? params.nextSection!
+    : "racks";
+  const selectedLocationRecord = locationScopedSections.has(section)
+    ? params.locationId
+      ? availableLocations.find((location) => location.id === params.locationId)
+      : params.location
+        ? availableLocations.find((location) => location.name === params.location?.trim())
+        : undefined
+    : undefined;
+  const selectedLocation = selectedLocationRecord?.name;
+  if (locationScopedSections.has(section) && !selectedLocationRecord) {
+    redirect(`/admin?section=locations&nextSection=${section}`);
+  }
+  const visibleRacks = selectedLocationRecord
+    ? racks.filter((rack) =>
+        rack.ownerId === selectedLocationRecord.ownerId &&
+        rack.location === selectedLocationRecord.name
+      )
+    : [];
+  const visibleRackIds = new Set(visibleRacks.map((rack) => rack.id));
+  const visibleSwitches = switches.filter((item) =>
+    item.ownerId === selectedLocationRecord?.ownerId &&
+    item.rackId !== null &&
+    visibleRackIds.has(item.rackId)
+  );
+  const visiblePatchPanels = patchPanels.filter((panel) =>
+    panel.ownerId === selectedLocationRecord?.ownerId &&
+    panel.rackId !== null &&
+    visibleRackIds.has(panel.rackId)
+  );
+  const visiblePoints = points.filter((point) =>
+    point.ownerId === selectedLocationRecord?.ownerId &&
+    (
+      point.location === selectedLocationRecord?.name ||
+      (point.patchPanelPort?.patchPanel.rackId != null && visibleRackIds.has(point.patchPanelPort.patchPanel.rackId)) ||
+      (point.switchPort?.switch.rackId != null && visibleRackIds.has(point.switchPort.switch.rackId))
+    )
+  );
+  const visiblePointIds = new Set(visiblePoints.map((point) => point.id));
+  const visibleTests = tests.filter((test) => visiblePointIds.has(test.networkPointId));
+  const infrastructureOverview = user.role === Role.ADMIN && selectedLocationRecord
+    ? users.filter((account) => account.id === selectedLocationRecord.ownerId).map((account) => ({
         id: account.id,
         name: `${account.firstName} ${account.lastName ?? ""}`.trim(),
         email: account.email,
         role: normalizeRole(account.role),
-        locations: locationRecords.filter((location) => location.ownerId === account.id).map((location) => location.name),
-        racks: racks.filter((rack) => rack.ownerId === account.id).length,
-        switches: switches.filter((item) => item.ownerId === account.id).length,
-        patchPanels: patchPanels.filter((item) => item.ownerId === account.id).length,
-        points: points.filter((point) => point.ownerId === account.id).length,
+        locations: [selectedLocationRecord.name],
+        racks: visibleRacks.length,
+        switches: visibleSwitches.length,
+        patchPanels: visiblePatchPanels.length,
+        points: visiblePoints.length,
       }))
     : [];
   const locationsForOwner = (ownerId: string | null) => locationRecords
@@ -162,6 +217,20 @@ export default async function AdminPage({
           </p>
         </div>
 
+          {selectedLocationRecord && (
+            <div className="location-context flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-white px-4 py-3">
+              <p className="text-sm text-ink-500">
+                Infraestrutura em <strong className="font-semibold text-ink-900">{selectedLocationRecord.name}</strong>
+              </p>
+              <Link
+                href={`/admin?section=locations&nextSection=${section}`}
+                className="dashboard-interactive rounded-md border border-line px-3 py-2 text-sm font-semibold text-ink-700"
+              >
+                Trocar localização
+              </Link>
+            </div>
+          )}
+
           <div key={section} className="admin-section-enter min-w-0 space-y-6">
             {params.notice && (
               <p role="status" className="rounded-md border border-green-300 bg-green-50 p-3 text-sm text-green-900">
@@ -176,41 +245,45 @@ export default async function AdminPage({
 
             {section === "locations" && <Section
               id="locations"
-              title={`Locais (${userLocations.length})`}
-              description="Cadastre os prédios, andares, salas ou outros locais usados para organizar os racks."
+              title={`Locais (${availableLocations.length})`}
+              description="Escolha ou cadastre um local primeiro. A infraestrutura e seus equipamentos ficam organizados dentro dele."
             >
               <div className="mb-5 rounded-lg border border-brand-700/30 bg-brand-50 p-4">
                 <p className="font-semibold text-ink-900">Locais da infraestrutura</p>
                 <p className="mt-1 text-sm leading-5 text-ink-500">
-                  Os formulários de rack usam esta lista e não aceitam locais digitados livremente.
+                  Escolha um local para abrir os racks e equipamentos vinculados a ele. O cadastro de infraestrutura começa por aqui.
                 </p>
               </div>
               <form action={createLocation} className="grid gap-3 sm:grid-cols-[1fr_auto]">
                 <Field name="name" label="Nome do local" maxLength={120} required />
                 <button className={buttonClass}>Adicionar local</button>
               </form>
-              {userLocations.length === 0 ? (
+              {availableLocations.length === 0 ? (
                 <p className="mt-4 rounded-lg border border-dashed border-line p-4 text-sm text-ink-500">
                   Nenhum local cadastrado ainda. Adicione o primeiro acima para habilitar a seleção nos cadastros de racks.
                 </p>
               ) : (
                 <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                  {userLocations.map((location) => (
+                  {availableLocations.map((location) => (
                     <article key={location.id} className="rounded-lg border border-line bg-ink-50 p-4">
                       <div className="flex items-start justify-between gap-3">
                         <div>
                           <h3 className="font-semibold text-ink-900">{location.name}</h3>
                           <p className="mt-1 text-xs text-ink-500">
-                            {racks.filter((rack) => rack.location === location.name).length} racks neste local
+                            {racks.filter((rack) =>
+                              rack.ownerId === location.ownerId && rack.location === location.name
+                            ).length} racks neste local
                           </p>
                         </div>
-                        <form action={deleteLocation}>
-                          <input type="hidden" name="id" value={location.id} />
-                          <ConfirmButton message={`Excluir o local ${location.name}?`}>Excluir</ConfirmButton>
-                        </form>
+                        {location.ownerId === user.id && (
+                          <form action={deleteLocation}>
+                            <input type="hidden" name="id" value={location.id} />
+                            <ConfirmButton message={`Excluir o local ${location.name}?`}>Excluir</ConfirmButton>
+                          </form>
+                        )}
                       </div>
                       <Link
-                        href={`/admin?section=racks&location=${encodeURIComponent(location.name)}`}
+                        href={`/admin?section=${requestedNextSection}&locationId=${encodeURIComponent(location.id)}`}
                         className="dashboard-interactive mt-4 inline-flex rounded-md bg-brand-700 px-3 py-2 text-sm font-semibold text-white hover:bg-brand-800"
                       >
                         Abrir infraestrutura <span aria-hidden="true" className="ml-2">→</span>
@@ -223,8 +296,8 @@ export default async function AdminPage({
 
             {section === "infrastructures" && user.role === Role.ADMIN && <Section
               id="infrastructures"
-              title={`Infraestruturas de todas as contas (${infrastructureOverview.length})`}
-              description="Visão geral dos locais e equipamentos de cada conta. As seções de racks, switches, patch panels, pontos e certificações também exibem os registros de todos os usuários."
+              title={`Infraestrutura em ${selectedLocation} (${infrastructureOverview.length} conta)`}
+              description="Resumo dos racks, switches, patch panels e pontos de rede vinculados ao local selecionado."
             >
               <div className="grid gap-3">
                 {infrastructureOverview.map((infrastructure) => {
@@ -336,13 +409,25 @@ export default async function AdminPage({
             : "Cadastre locais e agrupe switches e patch panels."}
         >
           {selectedLocation && (
-            <Link href="/admin?section=racks" className="dashboard-interactive mb-4 inline-flex rounded-md border border-line px-3 py-2 text-sm font-medium text-ink-700">
-              Limpar filtro de local
+            <Link href="/admin?section=locations&nextSection=racks" className="dashboard-interactive mb-4 inline-flex rounded-md border border-line px-3 py-2 text-sm font-medium text-ink-700">
+              Trocar localização
             </Link>
           )}
           <form action={createRack} className="grid gap-3 sm:grid-cols-3">
             <Field name="name" label="Nome do rack" required />
-            <LocationSelect locations={userLocations.map((location) => location.name)} defaultValue={selectedLocation ?? ""} />
+            {user.role === Role.ADMIN && selectedLocationRecord && <OwnerSelect
+              accounts={users.filter((account) => account.id === selectedLocationRecord.ownerId).map((account) => ({
+                id: account.id,
+                label: `${account.firstName} ${account.lastName ?? ""} · ${account.email}`,
+              }))}
+              defaultValue={selectedLocationRecord.ownerId}
+            />}
+            <LocationSelect
+              locations={availableLocations
+                .filter((location) => location.ownerId === selectedLocationRecord?.ownerId)
+                .map((location) => location.name)}
+              defaultValue={selectedLocation ?? ""}
+            />
             <button className={buttonClass}>Adicionar rack</button>
           </form>
           <div className="mt-4 space-y-2">
@@ -380,45 +465,45 @@ export default async function AdminPage({
         </Section>}
 
         {section === "switches" && <DeviceSection
-          title={`Switches (${switches.length})`}
+          title={`Switches em ${selectedLocation} (${visibleSwitches.length})`}
           id="switches"
           action={createSwitch}
           updateAction={updateSwitch}
           deleteAction={deleteSwitch}
-          devices={switches}
-          racks={racks}
+          devices={visibleSwitches}
+          racks={visibleRacks}
           deleteMessage="Excluir switch"
         />}
         {section === "patch-panels" && <DeviceSection
-          title={`Patch Panels (${patchPanels.length})`}
+          title={`Patch Panels em ${selectedLocation} (${visiblePatchPanels.length})`}
           id="patch-panels"
           action={createPatchPanel}
           updateAction={updatePatchPanel}
           deleteAction={deletePatchPanel}
-          devices={patchPanels}
-          racks={racks}
+          devices={visiblePatchPanels}
+          racks={visibleRacks}
           deleteMessage="Excluir patch panel"
           showModel={false}
         />}
 
-        {section === "network-points" && <Section id="network-points" title={`Pontos de Rede (${points.length})`} description="Gerencie o identificador, a categoria do cabo e as entradas conectadas no patch panel e no switch.">
+        {section === "network-points" && <Section id="network-points" title={`Pontos de Rede em ${selectedLocation} (${visiblePoints.length})`} description="Gerencie os pontos de rede e suas conexões dentro do local selecionado.">
           <form action={createNetworkPoint} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <input type="hidden" name="location" value={selectedLocation ?? ""} />
             <Field name="code" label="Código" required />
             {user.role === Role.ADMIN && <OwnerSelect
-              accounts={users.map((account) => ({
+              accounts={users.filter((account) => account.id === selectedLocationRecord?.ownerId).map((account) => ({
                 id: account.id,
                 label: `${account.firstName} ${account.lastName ?? ""} · ${account.email}`,
               }))}
-              defaultValue={user.id}
-              includeUnassigned
+              defaultValue={selectedLocationRecord?.ownerId ?? user.id}
             />}
             <CableSelect />
-            <EquipmentSelect name="patchPanelId" label="Patch panel" equipments={patchPanels.map((panel) => ({
+            <EquipmentSelect name="patchPanelId" label="Patch panel" equipments={visiblePatchPanels.map((panel) => ({
               id: panel.id,
               label: `${panel.name} · ${rackLabel(panel.rack)}`,
             }))} />
             <Field name="patchPanelPortNumber" label="Entrada do patch panel" type="number" min="1" max="512" step="1" />
-            <EquipmentSelect name="switchId" label="Switch" equipments={switches.map((item) => ({
+            <EquipmentSelect name="switchId" label="Switch" equipments={visibleSwitches.map((item) => ({
               id: item.id,
               label: `${item.name} · ${rackLabel(item.rack)}`,
             }))} />
@@ -426,7 +511,7 @@ export default async function AdminPage({
             <button className={buttonClass}>Adicionar ponto</button>
           </form>
           <div className="mt-4 space-y-3">
-            {points.map((point) => (
+            {visiblePoints.map((point) => (
               <details key={point.id} className="rounded-md border border-line p-3">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
                   <span>
@@ -442,23 +527,25 @@ export default async function AdminPage({
                         ? `${point.switchPort.switch.name} · ${rackLabel(point.switchPort.switch.rack)} · porta ${point.switchPort.number}`
                         : "Sem vínculo"}
                     </span>
+                    <span className="block text-sm text-ink-500">Local: {point.location || selectedLocation}</span>
                   </span>
                   <span className="text-sm font-medium text-ink-700">Editar <span aria-hidden="true">⌄</span></span>
                 </summary>
                 <div className="mt-4 grid gap-2 border-t border-line pt-4 lg:grid-cols-[1fr_auto]">
                   <form action={updateNetworkPoint} className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
                     <input type="hidden" name="id" value={point.id} />
+                    <input type="hidden" name="location" value={selectedLocation ?? ""} />
                     <Field name="code" label="Código" defaultValue={point.code} required />
                     <CableSelect defaultValue={point.cableCategory} />
                     <EquipmentSelect name="patchPanelId" label="Patch panel" defaultValue={point.patchPanelPort?.patchPanelId ?? ""}
-                      equipments={patchPanels.map((panel) => ({
+                      equipments={visiblePatchPanels.map((panel) => ({
                         id: panel.id,
                         label: `${panel.name} · ${rackLabel(panel.rack)}`,
                       }))} />
                     <Field name="patchPanelPortNumber" label="Entrada do patch panel" type="number" min="1" max="512" step="1"
                       defaultValue={point.patchPanelPort?.number ?? ""} />
                     <EquipmentSelect name="switchId" label="Switch" defaultValue={point.switchPort?.switchId ?? ""}
-                      equipments={switches.map((item) => ({
+                      equipments={visibleSwitches.map((item) => ({
                         id: item.id,
                         label: `${item.name} · ${rackLabel(item.rack)}`,
                       }))} />
@@ -476,16 +563,16 @@ export default async function AdminPage({
           </div>
         </Section>}
 
-        {section === "certifications" && <Section id="certifications" title={`Certificações (${tests.length})`} description="Registre e atualize os resultados dos testes por ponto de rede.">
+        {section === "certifications" && <Section id="certifications" title={`Certificações em ${selectedLocation} (${visibleTests.length})`} description="Registre e atualize os testes dos pontos de rede do local selecionado.">
           <form action={createCertification} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <PointSelect points={points} />
+            <PointSelect points={visiblePoints} />
             <ResultSelect />
             <Field name="performedBy" label="Realizado por" />
             <Field name="notes" label="Observações" />
             <button className={buttonClass}>Registrar teste</button>
           </form>
           <div className="mt-4 space-y-3">
-            {tests.map((test) => (
+            {visibleTests.map((test) => (
               <details key={test.id} className="rounded-md border border-line p-3">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
                   <span>
@@ -497,7 +584,7 @@ export default async function AdminPage({
                 <div className="mt-4 grid gap-2 border-t border-line pt-4 lg:grid-cols-[1fr_auto]">
                   <form action={updateCertification} className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
                     <input type="hidden" name="id" value={test.id} />
-                    <PointSelect points={points} defaultValue={test.networkPointId} />
+                    <PointSelect points={visiblePoints} defaultValue={test.networkPointId} />
                     <ResultSelect defaultValue={test.result} />
                     <Field name="performedBy" label="Realizado por" defaultValue={test.performedBy ?? ""} />
                     <Field name="notes" label="Observações" defaultValue={test.notes ?? ""} />
