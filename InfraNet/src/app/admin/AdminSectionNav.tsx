@@ -86,7 +86,7 @@ export default function AdminSectionNav({
           }}
           href={`/admin?section=${item.id}`}
           aria-current={activeSection === item.id ? "page" : undefined}
-          className={`group flex shrink-0 items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition duration-200 hover:-translate-y-px ${
+          className={`dashboard-interactive group flex shrink-0 items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium ${
             activeSection === item.id
               ? "border-brand-700 bg-brand-50 text-brand-800 shadow-sm ring-1 ring-inset ring-brand-200"
               : "border-transparent text-ink-700 hover:bg-ink-100"

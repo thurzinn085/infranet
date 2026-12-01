@@ -16,10 +16,9 @@ const adminLinks = [
 
 const userLinks = [
   { href: "/dashboard", label: "Dashboard", key: "dashboard" },
-  { href: "/admin?section=locations", label: "Localizações", key: "locations" },
   { href: "/admin?section=racks", label: "Infraestrutura", key: "infrastructure" },
+  { href: "/admin?section=locations", label: "Localizações", key: "locations" },
   { href: "/admin?section=bom", label: "BOM", key: "bom" },
-  { href: "/help", label: "Ajuda", key: "help" },
 ];
 
 export default function DashboardNav({ role }: { role: Role }) {
@@ -29,14 +28,19 @@ export default function DashboardNav({ role }: { role: Role }) {
   const linkRefs = useRef(new Map<string, HTMLAnchorElement>());
   const [marker, setMarker] = useState({ x: 0, y: 0, width: 3, height: 0, visible: false });
   const links = role === "ADMIN" ? adminLinks : userLinks;
+  const currentSection = searchParams.get("section");
+  const infrastructureSections = ["infrastructures", "racks", "switches", "patch-panels", "network-points", "certifications"];
+  const activeKey = pathname === "/dashboard"
+    ? "dashboard"
+    : pathname === "/admin"
+      ? currentSection === "locations" || currentSection === "users" || currentSection === "bom"
+        ? currentSection
+        : infrastructureSections.includes(currentSection ?? "")
+          ? role === "ADMIN" ? "infrastructures" : "infrastructure"
+          : "dashboard"
+      : "dashboard";
 
   useLayoutEffect(() => {
-    const currentSection = searchParams.get("section");
-    const activeKey = pathname === "/help"
-      ? "help"
-      : pathname === "/dashboard"
-        ? "dashboard"
-        : links.find((link) => link.href.endsWith(`section=${currentSection}`))?.key ?? "dashboard";
     const nav = navRef.current;
     const link = linkRefs.current.get(activeKey);
     if (!nav || !link) return;
@@ -56,7 +60,7 @@ export default function DashboardNav({ role }: { role: Role }) {
     updateMarker();
     window.addEventListener("resize", updateMarker);
     return () => window.removeEventListener("resize", updateMarker);
-  }, [links, pathname, role, searchParams]);
+  }, [activeKey, links]);
 
   return (
     <aside className="dashboard-sidebar">
@@ -84,7 +88,8 @@ export default function DashboardNav({ role }: { role: Role }) {
                 else linkRefs.current.delete(item.key);
               }}
               href={item.href}
-              className="dashboard-nav-link"
+              aria-current={item.key === activeKey ? "page" : undefined}
+              className={`dashboard-nav-link dashboard-interactive${item.key === activeKey ? " is-active" : ""}`}
             >
               {item.label}
             </Link>

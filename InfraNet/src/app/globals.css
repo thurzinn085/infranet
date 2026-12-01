@@ -418,7 +418,12 @@ body {
 .dashboard-nav-link:hover {
   color: #fff;
   background: rgba(255, 255, 255, 0.05);
-  transform: translateY(-1px);
+}
+
+.dashboard-nav-link.is-active {
+  color: #f5f5f5;
+  background: rgba(200, 255, 0, 0.08);
+  box-shadow: inset 0 0 0 1px rgba(200, 255, 0, 0.16);
 }
 
 .dashboard-nav-marker {
@@ -458,19 +463,67 @@ body {
   box-shadow: inset 0 1px rgba(255, 255, 255, 0.08);
 }
 
-.dashboard-stat {
-  transition: transform 220ms ease, border-color 220ms ease, box-shadow 220ms ease;
+.dashboard-interactive,
+.dashboard-page :is(a, button, summary),
+.dashboard-management :is(a, button, summary) {
+  transform: translate3d(0, 0, 0) scale(1);
+  transition:
+    transform 260ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 260ms ease,
+    filter 220ms ease,
+    background-color 220ms ease,
+    border-color 220ms ease,
+    color 180ms ease;
 }
 
-.dashboard-stat:hover,
-.dashboard-location:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.12);
+.dashboard-interactive:hover,
+.dashboard-page :is(a, button, summary):hover,
+.dashboard-management :is(a, button, summary):hover {
+  transform: translate3d(0, -3px, 0) scale(1.025);
+  filter: brightness(1.08);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.16);
+}
+
+.dashboard-interactive:active,
+.dashboard-page :is(a, button, summary):active,
+.dashboard-management :is(a, button, summary):active {
+  transform: translate3d(0, 0, 0) scale(0.97);
+  filter: brightness(0.98);
+}
+
+.dashboard-interactive:focus-visible,
+.dashboard-page :is(a, button, summary):focus-visible,
+.dashboard-management :is(a, button, summary):focus-visible {
+  outline: 2px solid #c8ff00;
+  outline-offset: 3px;
+}
+
+.admin-console .dashboard-nav-link.is-active {
+  color: #e2e8f0;
+  background: rgba(37, 99, 235, 0.18);
+  box-shadow: inset 0 0 0 1px rgba(96, 165, 250, 0.24);
+}
+
+.admin-console .dashboard-management :is(a, button, summary):focus-visible,
+.admin-console.dashboard-page :is(a, button, summary):focus-visible {
+  outline-color: #60a5fa;
 }
 
 .network-ring {
   background: conic-gradient(#10b981 0 var(--network-percent), #263449 var(--network-percent) 360deg);
   box-shadow: 0 14px 34px rgba(16, 185, 129, 0.09);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-interactive:hover,
+  .dashboard-interactive:active,
+  .dashboard-page :is(a, button, summary):hover,
+  .dashboard-page :is(a, button, summary):active,
+  .dashboard-management :is(a, button, summary):hover,
+  .dashboard-management :is(a, button, summary):active {
+    transform: none;
+    filter: none;
+  }
 }
 
 .admin-console .dashboard-sidebar {

@@ -74,10 +74,10 @@ async function renderUserDashboard(user: NonNullable<Awaited<ReturnType<typeof g
         </section>
 
         <section className="mt-7 grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Resumo da infraestrutura">
-          <DashboardStat label="Racks" value={racks} />
-          <DashboardStat label="Switches" value={switches} />
-          <DashboardStat label="Patch Panels" value={patchPanels} />
-          <DashboardStat label="Pontos de Rede" value={networkPoints} />
+          <DashboardStat label="Racks" value={racks} href="/admin?section=racks" />
+          <DashboardStat label="Switches" value={switches} href="/admin?section=switches" />
+          <DashboardStat label="Patch Panels" value={patchPanels} href="/admin?section=patch-panels" />
+          <DashboardStat label="Pontos de Rede" value={networkPoints} href="/admin?section=network-points" />
         </section>
 
         <div className="mt-6 grid gap-5 xl:grid-cols-[minmax(0,1.15fr)_minmax(320px,.85fr)]">
@@ -140,10 +140,10 @@ async function renderAdminDashboard(user: NonNullable<Awaited<ReturnType<typeof 
           </Link>
         </section>
         <section className="mt-7 grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Indicadores administrativos">
-          <DashboardStat label="Localizações" value={locations} />
-          <DashboardStat label="Usuários" value={users} />
-          <DashboardStat label="Equipamentos" value={equipmentCount} />
-          <DashboardStat label="Materiais na BOM" value={bomItems} />
+          <DashboardStat label="Localizações" value={locations} href="/admin?section=locations" />
+          <DashboardStat label="Usuários" value={users} href="/admin?section=users" />
+          <DashboardStat label="Equipamentos" value={equipmentCount} href="/admin?section=infrastructures" />
+          <DashboardStat label="Materiais na BOM" value={bomItems} href="/admin?section=bom" />
         </section>
         <section className="mt-6 grid gap-3 sm:grid-cols-2">
           <AdminAccessCard title="Infraestruturas" detail={`${racks} racks · ${switches} switches · ${patchPanels} patch panels`} href="/admin?section=infrastructures" />
@@ -156,12 +156,12 @@ async function renderAdminDashboard(user: NonNullable<Awaited<ReturnType<typeof 
   );
 }
 
-function DashboardStat({ label, value }: { label: string; value: number }) {
+function DashboardStat({ label, value, href }: { label: string; value: number; href: string }) {
   return (
-    <article className="dashboard-stat rounded-xl border border-line bg-white p-4 sm:p-5">
+    <Link href={href} className="dashboard-stat dashboard-interactive block rounded-xl border border-line bg-white p-4 sm:p-5">
       <p className="text-xs font-medium text-ink-500 sm:text-sm">{label}</p>
       <p className="mt-2 text-2xl font-semibold tabular-nums text-ink-900 sm:text-3xl">{value.toLocaleString("pt-BR")}</p>
-    </article>
+    </Link>
   );
 }
 
@@ -240,7 +240,7 @@ function LocationsPanel({ locations }: { locations: string[] }) {
       ) : (
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {locations.slice(0, 6).map((location) => (
-            <Link key={location} href="/admin?section=racks" className="dashboard-location flex min-h-20 items-center justify-between rounded-lg border border-line bg-ink-50 px-4 transition hover:-translate-y-0.5 hover:border-brand-700">
+            <Link key={location} href={`/admin?section=racks&location=${encodeURIComponent(location)}`} className="dashboard-location dashboard-interactive flex min-h-20 items-center justify-between rounded-lg border border-line bg-ink-50 px-4 transition hover:border-brand-700">
               <span className="font-medium text-ink-900">{location}</span><span aria-hidden="true" className="text-brand-700">→</span>
             </Link>
           ))}
@@ -251,5 +251,5 @@ function LocationsPanel({ locations }: { locations: string[] }) {
 }
 
 function AdminAccessCard({ title, detail, href }: { title: string; detail: string; href: string }) {
-  return <Link href={href} className="rounded-xl border border-line bg-white p-5 transition hover:-translate-y-0.5"><p className="font-semibold text-ink-900">{title}</p><p className="mt-2 text-sm text-ink-500">{detail}</p></Link>;
+  return <Link href={href} className="dashboard-interactive rounded-xl border border-line bg-white p-5"><p className="font-semibold text-ink-900">{title}</p><p className="mt-2 text-sm text-ink-500">{detail}</p></Link>;
 }

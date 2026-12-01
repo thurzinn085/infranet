@@ -39,13 +39,14 @@ import {
 const inputClass =
   "min-w-0 rounded-md border border-line bg-white px-3 py-2 text-sm text-ink-900 outline-none transition focus:border-brand-600 focus:ring-2 focus:ring-brand-100";
 const buttonClass =
-  "rounded-md bg-brand-700 px-4 py-2 text-sm font-medium text-white transition hover:bg-brand-800 focus:outline-none focus:ring-2 focus:ring-brand-600 focus:ring-offset-2";
+  "dashboard-interactive rounded-md bg-brand-700 px-4 py-2 text-sm font-medium text-white hover:bg-brand-800 focus:outline-none focus:ring-2 focus:ring-brand-600 focus:ring-offset-2";
 
 export default async function AdminPage({
   searchParams,
 }: {
-  searchParams: { section?: string; notice?: string; error?: string };
+  searchParams: Promise<{ section?: string; notice?: string; error?: string; location?: string }>;
 }) {
+  const params = await searchParams;
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
@@ -84,15 +85,19 @@ export default async function AdminPage({
     { id: "locations", label: "Locais" },
     { id: "racks", label: "Racks" },
     { id: "switches", label: "Switches" },
-    { id: "patch-panels", label: "Patche Panels" },
+    { id: "patch-panels", label: "Patch Panels" },
     { id: "network-points", label: "Pontos de Rede" },
     { id: "certifications", label: "Certificações" },
     { id: "bom", label: "Materiais / BOM" },
   ];
   const defaultSection = "locations";
-  const section = availableSections.some((item) => item.id === searchParams.section)
-    ? searchParams.section!
+  const section = availableSections.some((item) => item.id === params.section)
+    ? params.section!
     : defaultSection;
+  const selectedLocation = section === "racks" ? params.location?.trim() : undefined;
+  const visibleRacks = selectedLocation
+    ? racks.filter((rack) => rack.location === selectedLocation)
+    : racks;
   const userLocations = locationRecords.filter((location) => location.ownerId === user.id);
   const infrastructureOverview = user.role === Role.ADMIN
     ? users.map((account) => ({
@@ -115,7 +120,7 @@ export default async function AdminPage({
   const bomTotal = bomSubtotal * (1 + bomMargin / 100);
 
   return (
-    <main className={`min-h-screen ${user.role === Role.ADMIN ? "admin-console" : "bg-ink-100"}`}>
+    <main className={`dashboard-management min-h-screen ${user.role === Role.ADMIN ? "admin-console" : "bg-ink-100"}`}>
       <header className="flex items-center justify-between border-b border-line bg-white px-6 py-4">
         <a href="/dashboard" className="font-semibold tracking-tight text-ink-900">InfraNet</a>
         <div className="flex items-center gap-4">
@@ -125,8 +130,8 @@ export default async function AdminPage({
               Admin console
             </span>
           )}
-          <Link href="/help" className="text-sm font-medium text-ink-700 hover:text-ink-900">Central de ajuda</Link>
-          <a href="/dashboard" className="text-sm text-ink-500 hover:text-ink-900">Voltar ao painel</a>
+          <Link href="/help" className="dashboard-interactive text-sm font-medium text-ink-700 hover:text-ink-900">Central de ajuda</Link>
+          <a href="/dashboard" className="dashboard-interactive text-sm text-ink-500 hover:text-ink-900">Voltar ao painel</a>
         </div>
       </header>
 
@@ -155,14 +160,14 @@ export default async function AdminPage({
           <AdminSectionNav sections={availableSections} activeSection={section} />
 
           <div key={section} className="admin-section-enter min-w-0 space-y-6">
-            {searchParams.notice && (
+            {params.notice && (
               <p role="status" className="rounded-md border border-green-300 bg-green-50 p-3 text-sm text-green-900">
-                {searchParams.notice}
+                {params.notice}
               </p>
             )}
-            {searchParams.error && (
+            {params.error && (
               <p role="alert" className="rounded-md border border-red-300 bg-red-50 p-3 text-sm text-red-900">
-                {searchParams.error}
+                {params.error}
               </p>
             )}
 
@@ -307,14 +312,29 @@ export default async function AdminPage({
           </div>
         </Section>}
 
-        {section === "racks" && <Section id="racks" title={`Racks (${racks.length})`} description="Cadastre locais e agrupe switches e patch panels.">
+        {section === "racks" && <Section
+          id="racks"
+          title={`Racks${selectedLocation ? ` · ${selectedLocation}` : ""} (${visibleRacks.length})`}
+          description={selectedLocation
+            ? `Racks cadastrados em ${selectedLocation}.`
+            : "Cadastre locais e agrupe switches e patch panels."}
+        >
+          {selectedLocation && (
+            <Link href="/admin?section=racks" className="dashboard-interactive mb-4 inline-flex rounded-md border border-line px-3 py-2 text-sm font-medium text-ink-700">
+              Limpar filtro de local
+            </Link>
+          )}
           <form action={createRack} className="grid gap-3 sm:grid-cols-3">
             <Field name="name" label="Nome do rack" required />
             <LocationSelect locations={userLocations.map((location) => location.name)} />
             <button className={buttonClass}>Adicionar rack</button>
           </form>
           <div className="mt-4 space-y-2">
-            {racks.map((rack) => (
+            {visibleRacks.length === 0 ? (
+              <p className="rounded-lg border border-dashed border-line p-4 text-sm text-ink-500">
+                {selectedLocation ? "Nenhum rack cadastrado neste local." : "Nenhum rack cadastrado ainda."}
+              </p>
+            ) : visibleRacks.map((rack) => (
               <details key={rack.id} className="rounded-md border border-line p-3">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
                   <span>
@@ -354,7 +374,7 @@ export default async function AdminPage({
           deleteMessage="Excluir switch"
         />}
         {section === "patch-panels" && <DeviceSection
-          title={`Patche Panels (${patchPanels.length})`}
+          title={`Patch Panels (${patchPanels.length})`}
           id="patch-panels"
           action={createPatchPanel}
           updateAction={updatePatchPanel}
