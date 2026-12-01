@@ -1,13 +1,14 @@
 import { CableCategory, Role, TestResult } from "@prisma/client";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { getCurrentUser, normalizeRole } from "@/lib/auth";
+import { destroyCurrentSession, getCurrentUser, normalizeRole } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { switchPortCountSuggestions, switchTypeSuggestions } from "@/lib/catalogs";
 import { findBomPriceReference } from "@/lib/bom-reference";
+import DashboardNav from "@/components/DashboardNav";
+import ThemeToggle from "@/components/ThemeToggle";
 import BomItemForm from "./BomItemForm";
 import ConfirmButton from "./ConfirmButton";
-import AdminSectionNav from "./AdminSectionNav";
 import {
   createBomItem,
   createCertification,
@@ -49,6 +50,12 @@ export default async function AdminPage({
   const params = await searchParams;
   const user = await getCurrentUser();
   if (!user) redirect("/login");
+
+  async function logout() {
+    "use server";
+    await destroyCurrentSession();
+    redirect("/login");
+  }
 
   const [users, racks, switches, patchPanels, points, tests, bomItems, bomSettings, locationRecords] =
     await Promise.all([
@@ -120,22 +127,21 @@ export default async function AdminPage({
   const bomTotal = bomSubtotal * (1 + bomMargin / 100);
 
   return (
-    <main className={`dashboard-management min-h-screen ${user.role === Role.ADMIN ? "admin-console" : "bg-ink-100"}`}>
-      <header className="flex items-center justify-between border-b border-line bg-white px-6 py-4">
-        <a href="/dashboard" className="font-semibold tracking-tight text-ink-900">InfraNet</a>
-        <div className="flex items-center gap-4">
+    <main className={`dashboard-page dashboard-management min-h-screen ${user.role === Role.ADMIN ? "admin-console" : "bg-ink-100"}`}>
+      <DashboardNav role={user.role} logoutAction={logout} />
+      <header className="dashboard-topbar flex items-center justify-between border-b border-line bg-white px-4 py-3 sm:px-6">
+        <div>
           {user.role === Role.ADMIN && (
             <span className="hidden items-center gap-2 rounded-full border border-emerald-400/20 bg-emerald-400/10 px-3 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-300 sm:inline-flex">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_10px_#34d399]" />
               Admin console
             </span>
           )}
-          <Link href="/help" className="dashboard-interactive text-sm font-medium text-ink-700 hover:text-ink-900">Central de ajuda</Link>
-          <a href="/dashboard" className="dashboard-interactive text-sm text-ink-500 hover:text-ink-900">Voltar ao painel</a>
         </div>
+        <ThemeToggle />
       </header>
 
-      <div className="mx-auto max-w-6xl space-y-6 px-6 py-10">
+      <div className="dashboard-content mx-auto max-w-6xl space-y-6 px-4 py-7 sm:px-6 sm:py-10">
         <datalist id="switch-model-suggestions">
           {switchTypeSuggestions.map((suggestion) => <option key={suggestion} value={suggestion} />)}
         </datalist>
@@ -155,9 +161,6 @@ export default async function AdminPage({
               : "Crie e gerencie seus equipamentos, pontos de rede, certificações e materiais."}
           </p>
         </div>
-
-        <div className="grid gap-6 lg:grid-cols-[220px_minmax(0,1fr)] lg:items-start">
-          <AdminSectionNav sections={availableSections} activeSection={section} />
 
           <div key={section} className="admin-section-enter min-w-0 space-y-6">
             {params.notice && (
@@ -191,15 +194,28 @@ export default async function AdminPage({
                   Nenhum local cadastrado ainda. Adicione o primeiro acima para habilitar a seleção nos cadastros de racks.
                 </p>
               ) : (
-                <div className="mt-4 space-y-2">
+                <div className="mt-4 grid gap-3 sm:grid-cols-2">
                   {userLocations.map((location) => (
-                  <div key={location.id} className="flex items-center justify-between gap-3 rounded-md border border-line p-3">
-                    <span className="font-medium text-ink-900">{location.name}</span>
-                    <form action={deleteLocation}>
-                      <input type="hidden" name="id" value={location.id} />
-                      <ConfirmButton message={`Excluir o local ${location.name}?`}>Excluir</ConfirmButton>
-                    </form>
-                  </div>
+                    <article key={location.id} className="rounded-lg border border-line bg-ink-50 p-4">
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <h3 className="font-semibold text-ink-900">{location.name}</h3>
+                          <p className="mt-1 text-xs text-ink-500">
+                            {racks.filter((rack) => rack.location === location.name).length} racks neste local
+                          </p>
+                        </div>
+                        <form action={deleteLocation}>
+                          <input type="hidden" name="id" value={location.id} />
+                          <ConfirmButton message={`Excluir o local ${location.name}?`}>Excluir</ConfirmButton>
+                        </form>
+                      </div>
+                      <Link
+                        href={`/admin?section=racks&location=${encodeURIComponent(location.name)}`}
+                        className="dashboard-interactive mt-4 inline-flex rounded-md bg-brand-700 px-3 py-2 text-sm font-semibold text-white hover:bg-brand-800"
+                      >
+                        Abrir infraestrutura <span aria-hidden="true" className="ml-2">→</span>
+                      </Link>
+                    </article>
                   ))}
                 </div>
               )}
@@ -326,7 +342,7 @@ export default async function AdminPage({
           )}
           <form action={createRack} className="grid gap-3 sm:grid-cols-3">
             <Field name="name" label="Nome do rack" required />
-            <LocationSelect locations={userLocations.map((location) => location.name)} />
+            <LocationSelect locations={userLocations.map((location) => location.name)} defaultValue={selectedLocation ?? ""} />
             <button className={buttonClass}>Adicionar rack</button>
           </form>
           <div className="mt-4 space-y-2">
@@ -657,7 +673,6 @@ export default async function AdminPage({
           )}
         </Section>}
           </div>
-        </div>
       </div>
     </main>
   );

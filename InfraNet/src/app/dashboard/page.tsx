@@ -4,6 +4,7 @@ import type { CSSProperties } from "react";
 import { getCurrentUser, destroyCurrentSession } from "@/lib/auth";
 import { db } from "@/lib/db";
 import DashboardNav from "@/components/DashboardNav";
+import ThemeToggle from "@/components/ThemeToggle";
 
 export default async function DashboardPage() {
   const user = await getCurrentUser();
@@ -51,16 +52,9 @@ async function renderUserDashboard(user: NonNullable<Awaited<ReturnType<typeof g
 
   return (
     <div className="dashboard-page min-h-screen bg-ink-100">
-      <DashboardNav role="USER" />
+      <DashboardNav role="USER" logoutAction={logout} />
       <header className="dashboard-topbar flex items-center justify-end border-b border-line px-4 py-3 sm:px-6">
-        <div className="flex items-center gap-2">
-          <Link href="/help" aria-label="Central de ajuda" title="Central de ajuda" className="glass-control flex h-10 w-10 items-center justify-center rounded-full border border-line text-lg font-semibold text-ink-700">
-            ?
-          </Link>
-          <form action={logout}>
-            <button className="min-h-10 rounded-md border border-line px-4 text-sm font-semibold text-ink-700 transition hover:bg-ink-50">Sair</button>
-          </form>
-        </div>
+        <ThemeToggle />
       </header>
       <main className="dashboard-content mx-auto max-w-6xl px-4 py-7 sm:px-6 sm:py-10">
         <section className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
@@ -119,15 +113,12 @@ async function renderAdminDashboard(user: NonNullable<Awaited<ReturnType<typeof 
 
   return (
     <div className="dashboard-page admin-console min-h-screen">
-      <DashboardNav role="ADMIN" />
+      <DashboardNav role="ADMIN" logoutAction={logout} />
       <header className="dashboard-topbar flex items-center justify-between border-b border-line px-4 py-3 sm:px-6">
         <span className="hidden items-center gap-2 rounded-full border border-blue-400/20 px-3 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-blue-300 sm:flex">
           <span className="h-1.5 w-1.5 rounded-full bg-blue-400" /> Admin console
         </span>
-        <div className="ml-auto flex items-center gap-2">
-          <Link href="/help" aria-label="Central de ajuda" title="Central de ajuda" className="glass-control flex h-10 w-10 items-center justify-center rounded-full border border-line text-lg font-semibold">?</Link>
-          <form action={logout}><button className="min-h-10 rounded-md border border-line px-4 text-sm font-semibold transition hover:bg-ink-50">Sair</button></form>
-        </div>
+        <div className="ml-auto"><ThemeToggle /></div>
       </header>
       <main className="dashboard-content mx-auto max-w-6xl px-4 py-7 sm:px-6 sm:py-10">
         <section className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
