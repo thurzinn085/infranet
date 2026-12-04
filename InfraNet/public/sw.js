@@ -1,11 +1,11 @@
-// InfraNet — service worker minimo.
+// InfraView — service worker minimo.
 // Objetivo: permitir instalacao como PWA e um cache basico do "shell" da
 // aplicacao (paginas estaticas de login/erro). Nao armazena em cache
 // respostas da API (/api/*), pois esses dados sao autenticados e mudam
 // com frequencia — cachear isso poderia mostrar dados desatualizados ou
 // de outro usuario.
 
-const CACHE_NAME = "infranet-shell-v2";
+const CACHE_NAME = "infraview-shell-v1";
 const SHELL_URLS = ["/login"];
 
 self.addEventListener("install", (event) => {

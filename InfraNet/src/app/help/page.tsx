@@ -42,14 +42,14 @@ export default async function HelpPage() {
   return (
     <main className="min-h-screen bg-ink-100">
       <header className="flex items-center justify-between border-b border-line bg-white px-6 py-4">
-        <Link href="/dashboard" className="font-semibold text-ink-900">InfraNet</Link>
+        <Link href="/dashboard" className="font-semibold text-ink-900">InfraView</Link>
         <Link href="/dashboard" className="rounded-md px-3 py-2 text-sm font-medium text-ink-700 transition hover:bg-ink-100 hover:text-ink-900">
           Voltar ao painel
         </Link>
       </header>
       <div className="mx-auto max-w-5xl space-y-8 px-6 py-8 sm:py-10">
         <section className="rounded-xl border border-line bg-white p-6 shadow-card sm:p-8">
-          <p className="text-sm font-medium text-ink-500">Ajuda do InfraNet</p>
+          <p className="text-sm font-medium text-ink-500">Ajuda da InfraView</p>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight text-ink-900 sm:text-4xl">Central de ajuda</h1>
           <p className="mt-3 max-w-2xl text-sm leading-6 text-ink-600">
             Guias diretos para cadastrar seus equipamentos, organizar os pontos de rede e estimar materiais.
@@ -57,7 +57,7 @@ export default async function HelpPage() {
           </p>
           <div className="mt-6 grid gap-3 border-t border-line pt-5 sm:grid-cols-3">
             <HelpStep number="01" title="Cadastre a estrutura" text="Comece pelos racks e equipamentos." />
-            <HelpStep number="02" title="Ligue os pontos" text="Associe cabos, portas e locais." />
+            <HelpStep number="02" title="Ligue os pontos" text="Associe cabos, portas e salas." />
             <HelpStep number="03" title="Acompanhe o projeto" text="Registre testes e monte a BOM." />
           </div>
         </section>

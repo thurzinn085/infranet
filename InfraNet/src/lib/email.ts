@@ -57,8 +57,8 @@ export async function sendVerificationEmail(userId: string, email: string, origi
   const url = createActionUrl("/api/auth/verify-email", token, origin);
   await sendEmail(
     email,
-    "Confirme seu e-mail - InfraNet",
-    `<p>Para confirmar seu e-mail e ativar sua conta InfraNet, acesse o link abaixo:</p>
+    "Confirme seu e-mail - InfraView",
+    `<p>Para confirmar seu e-mail e ativar sua conta InfraView, acesse o link abaixo:</p>
      <p><a href="${url}">Confirmar e-mail</a></p>
      <p>Este link expira em 24 horas. Se você não criou esta conta, ignore esta mensagem.</p>`
   );
@@ -78,8 +78,8 @@ export async function sendPasswordResetEmail(userId: string, email: string, orig
   const url = createActionUrl("/reset-password", token, origin);
   await sendEmail(
     email,
-    "Redefinição de senha - InfraNet",
-    `<p>Recebemos uma solicitação para redefinir a senha da sua conta InfraNet.</p>
+    "Redefinição de senha - InfraView",
+    `<p>Recebemos uma solicitação para redefinir a senha da sua conta InfraView.</p>
      <p><a href="${url}">Redefinir senha</a></p>
      <p>Este link expira em 1 hora. Se você não solicitou a redefinição, ignore esta mensagem.</p>`
   );

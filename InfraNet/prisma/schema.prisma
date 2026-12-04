@@ -92,6 +92,10 @@ model InfrastructureLocation {
   createdAt      DateTime @default(now())
 
   owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  racks Rack[]
+  switches Switch[]
+  patchPanels PatchPanel[]
+  networkPoints NetworkPoint[]
 
   @@unique([ownerId, normalizedName])
   @@index([ownerId])
@@ -101,6 +105,7 @@ model InfrastructureLocation {
 // ---------- Inventario de rede (Prioridade 2 — a implementar) ----------
 
 enum CableCategory {
+  CAT5
   CAT5E
   CAT6
   CAT6A
@@ -115,33 +120,44 @@ enum TestResult {
   PENDENTE
 }
 
+enum TestMode {
+  PERMANENT_LINK
+  CHANNEL
+}
+
 model Rack {
   id        String   @id @default(cuid())
   ownerId   String?
+  locationId String?
   name      String
   location  String?
   createdAt DateTime @default(now())
 
   owner       User?        @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  room        InfrastructureLocation? @relation(fields: [locationId], references: [id], onDelete: SetNull)
   switches    Switch[]
   patchPanels PatchPanel[]
 
   @@index([ownerId])
+  @@index([locationId])
   @@map("racks")
 }
 
 model Switch {
   id        String       @id @default(cuid())
   ownerId   String?
+  locationId String?
   name      String
   model     String?
   portCount Int
   rackId    String?
   owner     User?        @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  room      InfrastructureLocation? @relation(fields: [locationId], references: [id], onDelete: SetNull)
   rack      Rack?        @relation(fields: [rackId], references: [id])
   ports     SwitchPort[]
 
   @@index([ownerId])
+  @@index([locationId])
   @@map("switches")
 }
 
@@ -159,14 +175,17 @@ model SwitchPort {
 model PatchPanel {
   id        String           @id @default(cuid())
   ownerId   String?
+  locationId String?
   name      String
   portCount Int
   rackId    String?
   owner     User?            @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  room      InfrastructureLocation? @relation(fields: [locationId], references: [id], onDelete: SetNull)
   rack      Rack?            @relation(fields: [rackId], references: [id])
   ports     PatchPanelPort[]
 
   @@index([ownerId])
+  @@index([locationId])
   @@map("patch_panels")
 }
 
@@ -184,6 +203,7 @@ model PatchPanelPort {
 model NetworkPoint {
   id               String        @id @default(cuid())
   ownerId          String?
+  locationId       String?
   code             String // identificador impresso na etiqueta
   location         String?
   cableCategory    CableCategory
@@ -193,12 +213,14 @@ model NetworkPoint {
   updatedAt        DateTime      @updatedAt
 
   owner          User?               @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  room           InfrastructureLocation? @relation(fields: [locationId], references: [id], onDelete: SetNull)
   patchPanelPort PatchPanelPort?     @relation(fields: [patchPanelPortId], references: [id])
   switchPort     SwitchPort?         @relation(fields: [switchPortId], references: [id])
   certifications CertificationTest[]
 
   @@unique([ownerId, code])
   @@index([ownerId])
+  @@index([locationId])
   @@map("network_points")
 }
 
@@ -206,6 +228,11 @@ model CertificationTest {
   id             String     @id @default(cuid())
   networkPointId String
   result         TestResult @default(PENDENTE)
+  cableCategory  CableCategory?
+  testMode       TestMode?
+  lengthM        Float?
+  standard       String?
+  failReasons    String?
   performedAt    DateTime   @default(now())
   performedBy    String?
   notes          String?

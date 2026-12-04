@@ -16,7 +16,8 @@ type NavKey =
   | "network-points"
   | "certifications"
   | "bom"
-  | "users";
+  | "users"
+  | "settings";
 
 const locationScopedSections = new Set<NavKey>([
   "infrastructures",
@@ -24,18 +25,8 @@ const locationScopedSections = new Set<NavKey>([
   "switches",
   "patch-panels",
   "network-points",
-  "certifications",
 ]);
 
-const infrastructureLinks: { href: string; label: string; key: NavKey }[] = [
-  { href: "/admin?section=locations", label: "Localizações", key: "locations" },
-  { href: "/admin?section=racks", label: "Racks", key: "racks" },
-  { href: "/admin?section=switches", label: "Switches", key: "switches" },
-  { href: "/admin?section=patch-panels", label: "Patch panels", key: "patch-panels" },
-  { href: "/admin?section=network-points", label: "Pontos de rede", key: "network-points" },
-  { href: "/admin?section=certifications", label: "Certificações", key: "certifications" },
-  { href: "/admin?section=bom", label: "Materiais / BOM", key: "bom" },
-];
 
 export default function DashboardNav({
   role,
@@ -83,11 +74,9 @@ export default function DashboardNav({
 
   const dashboardLinks: { href: string; label: string; key: NavKey }[] = [
     { href: "/dashboard", label: "Dashboard", key: "dashboard" },
-    ...(role === "ADMIN"
-      ? [{ href: "/admin?section=infrastructures", label: "Visão geral", key: "infrastructures" as const }]
-      : []),
-    ...infrastructureLinks,
-    ...(role === "ADMIN" ? [{ href: "/admin?section=users", label: "Usuários", key: "users" as const }] : []),
+    { href: "/admin?section=bom", label: "Materiais (BOM)", key: "bom" },
+    { href: "/admin?section=certifications", label: "Certificações", key: "certifications" },
+    { href: role === "ADMIN" ? "/admin?section=users" : "/admin?section=bom", label: "Configurações", key: "settings" },
   ];
 
   function getHref(item: { href: string; key: NavKey }) {
@@ -104,9 +93,9 @@ export default function DashboardNav({
   return (
     <aside className="dashboard-sidebar">
       <nav ref={navRef} aria-label="Navegação principal" className="dashboard-nav relative">
-        <Link href="/dashboard" className="dashboard-brand" aria-label="InfraNet, abrir dashboard">
+        <Link href="/dashboard" className="dashboard-brand" aria-label="InfraView, abrir dashboard">
           <span className="dashboard-brand-mark" aria-hidden="true">I</span>
-          <span>InfraNet</span>
+          <span>InfraView</span>
         </Link>
         <span
           aria-hidden="true"
@@ -119,25 +108,9 @@ export default function DashboardNav({
           }}
         />
         <div className="dashboard-nav-links">
-          <p className="dashboard-nav-heading">Dashboard</p>
-          {dashboardLinks.slice(0, role === "ADMIN" ? 2 : 1).map((item) => (
+          {dashboardLinks.map((item) => (
             <NavLink key={item.key} item={item} href={getHref(item)} activeKey={activeKey} linkRefs={linkRefs} />
           ))}
-          <p className="dashboard-nav-heading">Infraestrutura</p>
-          {dashboardLinks.slice(role === "ADMIN" ? 2 : 1, role === "ADMIN" ? -1 : undefined).map((item) => (
-            <NavLink key={item.key} item={item} href={getHref(item)} activeKey={activeKey} linkRefs={linkRefs} />
-          ))}
-          {role === "ADMIN" && (
-            <>
-              <p className="dashboard-nav-heading">Sistema</p>
-              <NavLink
-                item={dashboardLinks[dashboardLinks.length - 1]}
-                href={getHref(dashboardLinks[dashboardLinks.length - 1])}
-                activeKey={activeKey}
-                linkRefs={linkRefs}
-              />
-            </>
-          )}
         </div>
         <div className="dashboard-nav-settings">
           <p className="dashboard-nav-heading">Configurações</p>
@@ -262,6 +235,12 @@ function NavIcon({ name }: { name: NavKey | "help" | "logout" }) {
         <>
           <circle cx="9" cy="8" r="3" />
           <path d="M3.5 19v-1.5a5.5 5.5 0 0 1 11 0V19M16 5.3a3 3 0 0 1 0 5.8M17 14a5 5 0 0 1 3.5 4.8V19" />
+        </>
+      )}
+      {name === "settings" && (
+        <>
+          <circle cx="12" cy="12" r="3" />
+          <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.8 1.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6v.2h-2.6V20a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1L7.6 17l.1-.1a1.7 1.7 0 0 0 .3-1.9A1.7 1.7 0 0 0 6.4 14H6.2v-2.6h.2A1.7 1.7 0 0 0 8 10.4a1.7 1.7 0 0 0-.3-1.9L7.6 8.4l1.8-1.8.1.1a1.7 1.7 0 0 0 1.9.3A1.7 1.7 0 0 0 12.4 5v-.2H15V5a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1 1.8 1.8-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.6 1h.2V14H21a1.7 1.7 0 0 0-1.6 1Z" />
         </>
       )}
       {name === "help" && (

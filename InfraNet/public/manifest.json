@@ -1,6 +1,6 @@
 {
-  "name": "InfraNet",
-  "short_name": "InfraNet",
+  "name": "InfraView",
+  "short_name": "InfraView",
   "description": "Gestao da infraestrutura de rede estruturada.",
   "start_url": "/",
   "display": "standalone",

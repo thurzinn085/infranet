@@ -91,7 +91,7 @@ async function ensureLocationAccess(
     },
     select: { id: true },
   })) {
-    return await report("error", "Selecione um local cadastrado para esta infraestrutura.");
+    return await report("error", "Selecione uma sala cadastrada para esta infraestrutura.");
   }
 }
 
@@ -286,14 +286,14 @@ const locationFields = z.object({ name: locationNameSchema });
 export async function createLocation(formData: FormData) {
   const user = await requireUser();
   const parsed = locationFields.safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return await report("error", "Informe um nome válido para o local.");
+  if (!parsed.success) return await report("error", "Informe um nome válido para a sala.");
 
   const normalizedName = normalizeInfrastructureLocation(parsed.data.name);
   if (await db.infrastructureLocation.findFirst({
     where: { ownerId: user.id, normalizedName },
     select: { id: true },
   })) {
-    return await report("error", "Este local já está cadastrado. Escolha-o na lista em vez de cadastrá-lo novamente.");
+    return await report("error", "Esta sala já está cadastrada. Escolha-a na lista em vez de cadastrá-la novamente.");
   }
 
   try {
@@ -302,30 +302,30 @@ export async function createLocation(formData: FormData) {
     });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-      return await report("error", "Este local já está cadastrado. Escolha-o na lista em vez de cadastrá-lo novamente.");
+      return await report("error", "Esta sala já está cadastrada. Escolha-a na lista em vez de cadastrá-la novamente.");
     }
     throw error;
   }
-  await refreshAdmin("Local cadastrado.");
+  await refreshAdmin("Sala cadastrada.");
 }
 
 export async function deleteLocation(formData: FormData) {
   const user = await requireUser();
   const parsed = z.object({ id: idSchema }).safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return await report("error", "Local inválido.");
+  if (!parsed.success) return await report("error", "Sala inválida.");
 
   const location = await db.infrastructureLocation.findFirst({
     where: { id: parsed.data.id, ownerId: user.id },
   });
-  if (!location) return await report("error", "Local não encontrado.");
+  if (!location) return await report("error", "Sala não encontrada.");
 
   const racks = await db.rack.count({ where: { ownerId: user.id, location: location.name } });
   if (racks > 0) {
-    return await report("error", "Este local está sendo usado por racks. Altere esses registros antes de excluí-lo.");
+    return await report("error", "Esta sala está sendo usada por racks. Altere esses registros antes de excluí-la.");
   }
 
   await db.infrastructureLocation.delete({ where: { id: location.id } });
-  await refreshAdmin("Local excluído.");
+  await refreshAdmin("Sala excluída.");
 }
 
 const rackFields = z.object({
@@ -339,8 +339,12 @@ export async function createRack(formData: FormData) {
   if (!parsed.success) return await report("error", "Informe um nome válido para o rack.");
   const ownerId = user.role === "ADMIN" ? parsed.data.ownerId ?? user.id : user.id;
   await ensureLocationAccess(user, parsed.data.location, ownerId);
+  const room = await db.infrastructureLocation.findFirst({
+    where: { ownerId, normalizedName: normalizeInfrastructureLocation(parsed.data.location) },
+    select: { id: true },
+  });
   await db.rack.create({
-    data: { name: parsed.data.name, location: parsed.data.location, ownerId },
+    data: { name: parsed.data.name, location: parsed.data.location, locationId: room?.id, ownerId },
   });
   await refreshAdmin("Rack criado.");
 }
@@ -355,10 +359,15 @@ export async function updateRack(formData: FormData) {
   if (!rack) {
     return await report("error", "Rack não encontrado na sua infraestrutura.");
   }
+  if (!rack.ownerId) return await report("error", "Rack sem conta responsável.");
   if (parsed.data.location !== rack.location) {
     await ensureLocationAccess(user, parsed.data.location, rack.ownerId);
   }
-  await db.rack.update({ where: { id: parsed.data.id }, data: { name: parsed.data.name, location: parsed.data.location } });
+  const room = await db.infrastructureLocation.findFirst({
+    where: { ownerId: rack.ownerId, normalizedName: normalizeInfrastructureLocation(parsed.data.location) },
+    select: { id: true },
+  });
+  await db.rack.update({ where: { id: parsed.data.id }, data: { name: parsed.data.name, location: parsed.data.location, locationId: room?.id } });
   await refreshAdmin("Rack atualizado.");
 }
 export async function deleteRack(formData: FormData) {
@@ -393,8 +402,9 @@ export async function createSwitch(formData: FormData) {
   const parsed = deviceFields.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return await report("error", "Confira os dados e o número de portas do switch.");
   const ownerId = await ensureRackAccess(user, parsed.data.rackId);
+  const rack = await db.rack.findUnique({ where: { id: parsed.data.rackId }, select: { locationId: true } });
   await db.$transaction(async (tx) => {
-    const device = await tx.switch.create({ data: { ...parsed.data, ownerId } });
+    const device = await tx.switch.create({ data: { ...parsed.data, ownerId, locationId: rack?.locationId } });
     await tx.switchPort.createMany({
       data: Array.from({ length: parsed.data.portCount }, (_, index) => ({ switchId: device.id, number: index + 1 })),
     });
@@ -423,7 +433,8 @@ export async function updateSwitch(formData: FormData) {
   const occupiedPort = await db.$transaction(async (tx) => {
     const blockedPort = await updateSwitchPortRows(tx, id, data.portCount);
     if (blockedPort) return blockedPort;
-    await tx.switch.update({ where: { id }, data: { ...data, ownerId } });
+    const rack = await tx.rack.findUnique({ where: { id: data.rackId }, select: { locationId: true } });
+    await tx.switch.update({ where: { id }, data: { ...data, ownerId, locationId: rack?.locationId } });
     return null;
   });
   if (occupiedPort) return await report("error", `A porta ${occupiedPort} está vinculada a um ponto de rede.`);
@@ -450,8 +461,9 @@ export async function createPatchPanel(formData: FormData) {
   const parsed = patchPanelFields.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return await report("error", "Confira os dados e o número de portas do patch panel.");
   const ownerId = await ensureRackAccess(user, parsed.data.rackId);
+  const rack = await db.rack.findUnique({ where: { id: parsed.data.rackId }, select: { locationId: true } });
   await db.$transaction(async (tx) => {
-    const panel = await tx.patchPanel.create({ data: { ...parsed.data, ownerId } });
+    const panel = await tx.patchPanel.create({ data: { ...parsed.data, ownerId, locationId: rack?.locationId } });
     await tx.patchPanelPort.createMany({
       data: Array.from({ length: parsed.data.portCount }, (_, index) => ({ patchPanelId: panel.id, number: index + 1 })),
     });
@@ -480,7 +492,8 @@ export async function updatePatchPanel(formData: FormData) {
   const occupiedPort = await db.$transaction(async (tx) => {
     const blockedPort = await updatePatchPanelPortRows(tx, id, data.portCount);
     if (blockedPort) return blockedPort;
-    await tx.patchPanel.update({ where: { id }, data: { ...data, ownerId } });
+    const rack = await tx.rack.findUnique({ where: { id: data.rackId }, select: { locationId: true } });
+    await tx.patchPanel.update({ where: { id }, data: { ...data, ownerId, locationId: rack?.locationId } });
     return null;
   });
   if (occupiedPort) return await report("error", `A porta ${occupiedPort} está vinculada a um ponto de rede.`);
@@ -550,6 +563,10 @@ export async function createNetworkPoint(formData: FormData) {
     return await report("error", "O switch selecionado pertence a outra conta.");
   }
   await ensureLocationAccess(user, parsed.data.location, ownerId);
+  const room = await db.infrastructureLocation.findFirst({
+    where: { ownerId, normalizedName: normalizeInfrastructureLocation(parsed.data.location) },
+    select: { id: true },
+  });
   if (
     (patchPanelPort && normalizeInfrastructureLocation(patchPanelPort.location ?? "") !== normalizeInfrastructureLocation(parsed.data.location)) ||
     (switchPort && normalizeInfrastructureLocation(switchPort.location ?? "") !== normalizeInfrastructureLocation(parsed.data.location))
@@ -570,6 +587,7 @@ export async function createNetworkPoint(formData: FormData) {
       patchPanelPortId: patchPanelPort?.id ?? null,
       switchPortId: switchPort?.id ?? null,
       ownerId,
+      locationId: room?.id,
     },
   });
   await refreshAdmin("Ponto de rede criado.");
@@ -584,7 +602,12 @@ export async function updateNetworkPoint(formData: FormData) {
     select: { id: true, ownerId: true },
   });
   if (!existing) return await report("error", "Ponto não encontrado na sua infraestrutura.");
+  if (!existing.ownerId) return await report("error", "Ponto sem conta responsável.");
   await ensureLocationAccess(user, data.location, existing.ownerId);
+  const room = await db.infrastructureLocation.findFirst({
+    where: { ownerId: existing.ownerId, normalizedName: normalizeInfrastructureLocation(data.location) },
+    select: { id: true },
+  });
   if (await db.networkPoint.findFirst({
     where: { code: data.code, ownerId: existing.ownerId, id: { not: id } },
     select: { id: true },
@@ -621,6 +644,7 @@ export async function updateNetworkPoint(formData: FormData) {
       cableCategory: data.cableCategory,
       patchPanelPortId: patchPanelPortId?.id ?? null,
       switchPortId: switchPortId?.id ?? null,
+      locationId: room?.id,
     },
   });
   await refreshAdmin("Ponto de rede atualizado.");

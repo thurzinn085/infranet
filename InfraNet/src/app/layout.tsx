@@ -15,13 +15,13 @@ const bodyFont = Instrument_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "InfraNet",
-  description: "Gestao da infraestrutura de rede estruturada.",
+  title: "InfraView",
+  description: "InfraView - Gestao inteligente da infraestrutura de rede estruturada.",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "InfraNet",
+    title: "InfraView",
   },
 };
 
@@ -42,7 +42,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               if ('serviceWorker' in navigator) {
                 window.addEventListener('load', function () {
                   navigator.serviceWorker.register('/sw.js').catch(function (error) {
-                    console.error('InfraNet service worker registration failed.', error);
+                    console.error('InfraView service worker registration failed.', error);
                   });
                 });
               }

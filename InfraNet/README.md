@@ -1,4 +1,4 @@
-# InfraNet
+# InfraView
 
 Sistema de gestao da infraestrutura de rede estruturada — site e PWA no mesmo
 projeto (Next.js), com autenticacao completa (login, cadastro com confirmacao
@@ -17,8 +17,8 @@ de e-mail, recuperacao de senha por e-mail e sessao persistente "lembrar de mim"
   de rede, certificações e itens/configuração da BOM em "Minha infraestrutura".
   Os dados de cada usuário são isolados no servidor. A BOM apresenta a média
   custo total estimado (quantidade × custo unitário).
-- Cada usuário cadastra seus próprios locais na aba "Locais"; os racks
-  selecionam um local já cadastrado. Nomes repetidos ignorando acentos,
+- Cada usuário cadastra suas próprias salas na aba "Salas"; os racks
+  selecionam uma sala já cadastrada. Nomes repetidos ignorando acentos,
   espaços e pontuação são bloqueados. Switches e patch panels exigem um rack.
   Pontos de rede podem ser associados a um equipamento e número de entrada
   tanto no patch panel quanto no switch.
@@ -91,7 +91,7 @@ Next.js full-stack, o mesmo codigo roda em dev e em producao.
    - `DATABASE_URL` (do Neon)
    - `AUTH_SECRET` (gere uma string aleatoria longa, ex: `openssl rand -base64 32`)
    - `RESEND_API_KEY` (chave da API do Resend)
-   - `EMAIL_FROM` (remetente de um dominio verificado no Resend, ex: `InfraNet <no-reply@seudominio.com>`)
+   - `EMAIL_FROM` (remetente de um dominio verificado no Resend, ex: `InfraView <no-reply@seudominio.com>`)
    - `APP_URL` (o dominio que a Vercel vai gerar, ex: `https://infranet.vercel.app`)
 5. Antes do primeiro deploy funcionar de ponta a ponta, rode
    `npx prisma db push` apontando para a `DATABASE_URL` de producao (pode ser

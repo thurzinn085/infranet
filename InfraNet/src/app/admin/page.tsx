@@ -47,7 +47,6 @@ const locationScopedSections = new Set([
   "switches",
   "patch-panels",
   "network-points",
-  "certifications",
 ]);
 
 export default async function AdminPage({
@@ -104,7 +103,7 @@ export default async function AdminPage({
   const availableSections = [
     ...(user.role === Role.ADMIN ? [{ id: "infrastructures", label: "Infraestruturas" }] : []),
     ...(user.role === Role.ADMIN ? [{ id: "users", label: "Usuários" }] : []),
-    { id: "locations", label: "Locais" },
+    { id: "locations", label: "Salas" },
     { id: "racks", label: "Racks" },
     { id: "switches", label: "Switches" },
     { id: "patch-panels", label: "Patch Panels" },
@@ -160,7 +159,9 @@ export default async function AdminPage({
     )
   );
   const visiblePointIds = new Set(visiblePoints.map((point) => point.id));
-  const visibleTests = tests.filter((test) => visiblePointIds.has(test.networkPointId));
+  const visibleTests = section === "certifications" && !selectedLocationRecord
+    ? tests
+    : tests.filter((test) => visiblePointIds.has(test.networkPointId));
   const infrastructureOverview = user.role === Role.ADMIN && selectedLocationRecord
     ? users.filter((account) => account.id === selectedLocationRecord.ownerId).map((account) => ({
         id: account.id,
@@ -226,7 +227,7 @@ export default async function AdminPage({
                 href={`/admin?section=locations&nextSection=${section}`}
                 className="dashboard-interactive rounded-md border border-line px-3 py-2 text-sm font-semibold text-ink-700"
               >
-                Trocar localização
+                Trocar sala
               </Link>
             </div>
           )}
@@ -245,22 +246,22 @@ export default async function AdminPage({
 
             {section === "locations" && <Section
               id="locations"
-              title={`Locais (${availableLocations.length})`}
-              description="Escolha ou cadastre um local primeiro. A infraestrutura e seus equipamentos ficam organizados dentro dele."
+              title={`Salas (${availableLocations.length})`}
+              description="Escolha ou cadastre uma sala primeiro. A infraestrutura e seus equipamentos ficam organizados dentro dela."
             >
               <div className="mb-5 rounded-lg border border-brand-700/30 bg-brand-50 p-4">
-                <p className="font-semibold text-ink-900">Locais da infraestrutura</p>
+                <p className="font-semibold text-ink-900">Salas da infraestrutura</p>
                 <p className="mt-1 text-sm leading-5 text-ink-500">
-                  Escolha um local para abrir os racks e equipamentos vinculados a ele. O cadastro de infraestrutura começa por aqui.
+                  Escolha uma sala para abrir os racks e equipamentos vinculados a ela. O cadastro da infraestrutura começa por aqui.
                 </p>
               </div>
               <form action={createLocation} className="grid gap-3 sm:grid-cols-[1fr_auto]">
-                <Field name="name" label="Nome do local" maxLength={120} required />
-                <button className={buttonClass}>Adicionar local</button>
+                <Field name="name" label="Nome da sala" maxLength={120} required />
+                <button className={buttonClass}>Adicionar Sala</button>
               </form>
               {availableLocations.length === 0 ? (
                 <p className="mt-4 rounded-lg border border-dashed border-line p-4 text-sm text-ink-500">
-                  Nenhum local cadastrado ainda. Adicione o primeiro acima para habilitar a seleção nos cadastros de racks.
+                  Nenhuma sala cadastrada ainda. Adicione a primeira acima para habilitar a seleção nos cadastros de racks.
                 </p>
               ) : (
                 <div className="mt-4 grid gap-3 sm:grid-cols-2">
@@ -272,13 +273,13 @@ export default async function AdminPage({
                           <p className="mt-1 text-xs text-ink-500">
                             {racks.filter((rack) =>
                               rack.ownerId === location.ownerId && rack.location === location.name
-                            ).length} racks neste local
+                            ).length} racks nesta sala
                           </p>
                         </div>
                         {location.ownerId === user.id && (
                           <form action={deleteLocation}>
                             <input type="hidden" name="id" value={location.id} />
-                            <ConfirmButton message={`Excluir o local ${location.name}?`}>Excluir</ConfirmButton>
+                            <ConfirmButton message={`Excluir a sala ${location.name}?`}>Excluir</ConfirmButton>
                           </form>
                         )}
                       </div>
@@ -297,7 +298,7 @@ export default async function AdminPage({
             {section === "infrastructures" && user.role === Role.ADMIN && <Section
               id="infrastructures"
               title={`Infraestrutura em ${selectedLocation} (${infrastructureOverview.length} conta)`}
-              description="Resumo dos racks, switches, patch panels e pontos de rede vinculados ao local selecionado."
+              description="Resumo dos racks, switches, patch panels e pontos de rede vinculados à sala selecionada."
             >
               <div className="grid gap-3">
                 {infrastructureOverview.map((infrastructure) => {
@@ -326,7 +327,7 @@ export default async function AdminPage({
                         <InfrastructureCount label="Pontos" value={infrastructure.points} />
                       </dl>
                       <div className="mt-4 border-t border-line pt-3">
-                        <p className="text-xs font-medium text-ink-500">Locais cadastrados</p>
+                        <p className="text-xs font-medium text-ink-500">Salas cadastradas</p>
                         {infrastructure.locations.length > 0 ? (
                           <ul className="mt-2 flex flex-wrap gap-2">
                             {infrastructure.locations.map((location) => (
@@ -335,7 +336,7 @@ export default async function AdminPage({
                           </ul>
                         ) : (
                           <p className="mt-2 text-sm text-ink-500">
-                            {totalItems > 0 ? "Há equipamentos sem locais cadastrados." : "Nenhum local ou equipamento cadastrado."}
+                            {totalItems > 0 ? "Há equipamentos sem salas cadastradas." : "Nenhuma sala ou equipamento cadastrado."}
                           </p>
                         )}
                       </div>
@@ -406,11 +407,11 @@ export default async function AdminPage({
           title={`Racks${selectedLocation ? ` · ${selectedLocation}` : ""} (${visibleRacks.length})`}
           description={selectedLocation
             ? `Racks cadastrados em ${selectedLocation}.`
-            : "Cadastre locais e agrupe switches e patch panels."}
+            : "Cadastre salas e agrupe switches e patch panels."}
         >
           {selectedLocation && (
             <Link href="/admin?section=locations&nextSection=racks" className="dashboard-interactive mb-4 inline-flex rounded-md border border-line px-3 py-2 text-sm font-medium text-ink-700">
-              Trocar localização
+              Trocar sala
             </Link>
           )}
           <form action={createRack} className="grid gap-3 sm:grid-cols-3">
@@ -440,7 +441,7 @@ export default async function AdminPage({
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
                   <span>
                     <span className="block font-medium text-ink-900">{rack.name}</span>
-                    <span className="text-sm text-ink-500">{rack.location || "Localização não informada"}</span>
+                    <span className="text-sm text-ink-500">{rack.location || "Sala não informada"}</span>
                   </span>
                   <span className="text-sm font-medium text-ink-700">Editar <span aria-hidden="true">⌄</span></span>
                 </summary>
@@ -486,7 +487,7 @@ export default async function AdminPage({
           showModel={false}
         />}
 
-        {section === "network-points" && <Section id="network-points" title={`Pontos de Rede em ${selectedLocation} (${visiblePoints.length})`} description="Gerencie os pontos de rede e suas conexões dentro do local selecionado.">
+        {section === "network-points" && <Section id="network-points" title={`Pontos de Rede em ${selectedLocation} (${visiblePoints.length})`} description="Gerencie os pontos de rede e suas conexões dentro da sala selecionada.">
           <form action={createNetworkPoint} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <input type="hidden" name="location" value={selectedLocation ?? ""} />
             <Field name="code" label="Código" required />
@@ -527,7 +528,7 @@ export default async function AdminPage({
                         ? `${point.switchPort.switch.name} · ${rackLabel(point.switchPort.switch.rack)} · porta ${point.switchPort.number}`
                         : "Sem vínculo"}
                     </span>
-                    <span className="block text-sm text-ink-500">Local: {point.location || selectedLocation}</span>
+                    <span className="block text-sm text-ink-500">Sala: {point.location || selectedLocation}</span>
                   </span>
                   <span className="text-sm font-medium text-ink-700">Editar <span aria-hidden="true">⌄</span></span>
                 </summary>
@@ -563,9 +564,9 @@ export default async function AdminPage({
           </div>
         </Section>}
 
-        {section === "certifications" && <Section id="certifications" title={`Certificações em ${selectedLocation} (${visibleTests.length})`} description="Registre e atualize os testes dos pontos de rede do local selecionado.">
+        {section === "certifications" && <Section id="certifications" title={selectedLocationRecord ? `Certificações em ${selectedLocation} (${visibleTests.length})` : `Certificações · todas as salas (${visibleTests.length})`} description={selectedLocationRecord ? "Registre e atualize os testes dos pontos de rede da sala selecionada." : "Consulte os registros de certificação de todas as salas."}>
           <form action={createCertification} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <PointSelect points={visiblePoints} />
+            <PointSelect points={selectedLocationRecord ? visiblePoints : points} />
             <ResultSelect />
             <Field name="performedBy" label="Realizado por" />
             <Field name="notes" label="Observações" />
@@ -577,6 +578,7 @@ export default async function AdminPage({
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
                   <span>
                     <span className="block font-medium text-ink-900">{test.networkPoint.code} · {resultLabel(test.result)}</span>
+                    <span className="block text-xs font-medium text-brand-700">{test.networkPoint.location || "Sala não informada"}</span>
                     <span className="text-sm text-ink-500">{test.performedAt.toLocaleDateString("pt-BR")} · {test.performedBy || "Responsável não informado"}</span>
                   </span>
                   <span className="text-sm font-medium text-ink-700">Editar <span aria-hidden="true">⌄</span></span>
@@ -584,7 +586,7 @@ export default async function AdminPage({
                 <div className="mt-4 grid gap-2 border-t border-line pt-4 lg:grid-cols-[1fr_auto]">
                   <form action={updateCertification} className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
                     <input type="hidden" name="id" value={test.id} />
-                    <PointSelect points={visiblePoints} defaultValue={test.networkPointId} />
+                    <PointSelect points={selectedLocationRecord ? visiblePoints : points} defaultValue={test.networkPointId} />
                     <ResultSelect defaultValue={test.result} />
                     <Field name="performedBy" label="Realizado por" defaultValue={test.performedBy ?? ""} />
                     <Field name="notes" label="Observações" defaultValue={test.notes ?? ""} />
@@ -820,13 +822,13 @@ function LocationSelect({ locations, defaultValue = "" }: {
 }) {
   return (
     <label className="flex min-w-0 flex-col gap-1 text-xs font-medium text-ink-700">
-      Localização
+      Sala
       <select name="location" defaultValue={defaultValue} className={inputClass} required>
         <option value="">
-          {locations.length > 0 ? "Selecione um local cadastrado" : "Cadastre locais primeiro"}
+          {locations.length > 0 ? "Selecione uma sala cadastrada" : "Cadastre salas primeiro"}
         </option>
         {defaultValue && !locations.includes(defaultValue) && (
-          <option value={defaultValue}>{defaultValue} (localização atual)</option>
+          <option value={defaultValue}>{defaultValue} (sala atual)</option>
         )}
         {locations.map((location) => (
           <option key={location} value={location}>{location}</option>
@@ -880,6 +882,7 @@ function resultLabel(result: TestResult) {
 
 function CableSelect({ defaultValue = "CAT6" }: { defaultValue?: CableCategory }) {
   const labels: Record<CableCategory, string> = {
+    CAT5: "CAT5 — cobre",
     CAT5E: "CAT5e — cobre",
     CAT6: "CAT6 — cobre",
     CAT6A: "CAT6A — cobre",
@@ -997,7 +1000,7 @@ function RackSelect({ racks, defaultValue = "" }: {
     <SelectField name="rackId" label="Rack" defaultValue={defaultValue} required>
       <option value="">Selecione um rack</option>
       {racks.map((rack) => (
-        <option key={rack.id} value={rack.id}>{rack.name} · {rack.location || "Localização não informada"}</option>
+        <option key={rack.id} value={rack.id}>{rack.name} · {rack.location || "Sala não informada"}</option>
       ))}
     </SelectField>
   );
@@ -1005,6 +1008,6 @@ function RackSelect({ racks, defaultValue = "" }: {
 
 function rackLabel(rack: { name: string; location: string | null } | null) {
   return rack
-    ? `${rack.name} · ${rack.location || "Localização não informada"}`
+    ? `${rack.name} · ${rack.location || "Sala não informada"}`
     : "Sem rack";
 }

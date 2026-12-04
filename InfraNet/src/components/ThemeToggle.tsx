@@ -5,7 +5,8 @@ import { useEffect, useSyncExternalStore } from "react";
 type Theme = "dark" | "light";
 
 function getThemeSnapshot(): Theme {
-  return window.localStorage.getItem("infranet-theme") === "light" ? "light" : "dark";
+  const theme = window.localStorage.getItem("infraview-theme") ?? window.localStorage.getItem("infranet-theme");
+  return theme === "light" ? "light" : "dark";
 }
 
 function getServerThemeSnapshot(): Theme {
@@ -14,10 +15,10 @@ function getServerThemeSnapshot(): Theme {
 
 function subscribeToTheme(onChange: () => void) {
   window.addEventListener("storage", onChange);
-  window.addEventListener("infranet-theme-change", onChange);
+  window.addEventListener("infraview-theme-change", onChange);
   return () => {
     window.removeEventListener("storage", onChange);
-    window.removeEventListener("infranet-theme-change", onChange);
+    window.removeEventListener("infraview-theme-change", onChange);
   };
 }
 
@@ -30,23 +31,22 @@ export default function ThemeToggle() {
 
   function toggleTheme() {
     const nextTheme = theme === "dark" ? "light" : "dark";
-    window.localStorage.setItem("infranet-theme", nextTheme);
-    window.dispatchEvent(new Event("infranet-theme-change"));
+    setTheme(nextTheme);
+  }
+
+  function setTheme(nextTheme: Theme) {
+    window.localStorage.setItem("infraview-theme", nextTheme);
+    document.documentElement.dataset.theme = nextTheme;
+    window.dispatchEvent(new Event("infraview-theme-change"));
   }
 
   return (
-    <button
-      type="button"
-      className="theme-toggle dashboard-interactive"
-      aria-label={`Ativar tema ${theme === "dark" ? "claro" : "escuro"}`}
-      aria-pressed={theme === "light"}
-      onClick={toggleTheme}
-    >
-      <span className="theme-toggle-icon" aria-hidden="true">☀</span>
-      <span className="theme-toggle-track" aria-hidden="true">
+    <div className="theme-toggle dashboard-interactive" aria-label="Preferência de tema">
+      <button type="button" className="theme-toggle-icon" aria-label="Ativar tema claro" aria-pressed={theme === "light"} onClick={() => setTheme("light")}>☀</button>
+      <button type="button" className="theme-toggle-track" aria-label={theme === "dark" ? "Ativar tema claro" : "Ativar tema escuro"} onClick={toggleTheme} aria-pressed={theme === "light"}>
         <span className="theme-toggle-thumb" />
-      </span>
-      <span className="theme-toggle-icon" aria-hidden="true">☾</span>
-    </button>
+      </button>
+      <button type="button" className="theme-toggle-icon" aria-label="Ativar tema escuro" aria-pressed={theme === "dark"} onClick={() => setTheme("dark")}>☾</button>
+    </div>
   );
 }

@@ -85,7 +85,7 @@ export default function AuthShell({
             </p>
             <p className="mx-auto mt-3 hidden max-w-[370px] text-sm leading-6 text-[#101010]/75 md:block">
               {signupMode
-                ? "Crie a conta e cadastre locais, racks e pontos de rede."
+                ? "Crie a conta e cadastre salas, racks e pontos de rede."
                 : "Pontos de rede, racks e testes de certificação num só lugar."}
             </p>
           </div>
