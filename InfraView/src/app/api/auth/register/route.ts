@@ -33,7 +33,10 @@ export async function POST(req: NextRequest) {
     const user = await db.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT pg_advisory_xact_lock(1481510504)`;
 
-      if (await tx.user.findUnique({ where: { email }, select: { id: true } })) {
+      if (await tx.user.findFirst({
+        where: { OR: [{ email }, { pendingEmail: email }] },
+        select: { id: true },
+      })) {
         return null;
       }
 
@@ -60,7 +63,10 @@ export async function POST(req: NextRequest) {
     createdUser = { id: user.id, email: user.email };
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-      if (await db.user.findUnique({ where: { email }, select: { id: true } })) {
+      if (await db.user.findFirst({
+        where: { OR: [{ email }, { pendingEmail: email }] },
+        select: { id: true },
+      })) {
         return NextResponse.json(
           { error: "Já existe uma conta cadastrada com este e-mail." },
           { status: 409 }

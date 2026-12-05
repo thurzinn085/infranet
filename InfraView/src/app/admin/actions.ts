@@ -188,7 +188,10 @@ export async function createUser(formData: FormData) {
   if (!parsed.success) return await report("error", parsed.error.issues[0]?.message ?? "Dados inválidos.");
 
   const { firstName, lastName, email, role, password } = parsed.data;
-  if (await db.user.findUnique({ where: { email }, select: { id: true } })) {
+  if (await db.user.findFirst({
+    where: { OR: [{ email }, { pendingEmail: email }] },
+    select: { id: true },
+  })) {
     return await report("error", "Já existe uma conta cadastrada com este e-mail.");
   }
   const passwordHash = await hashPassword(password);
@@ -224,7 +227,10 @@ export async function updateUser(formData: FormData) {
   const parsed = userFields.extend({ id: idSchema }).safeParse(Object.fromEntries(formData));
   if (!parsed.success) return await report("error", parsed.error.issues[0]?.message ?? "Dados inválidos.");
   const { id, firstName, lastName, email, role } = parsed.data;
-  if (await db.user.findFirst({ where: { email, id: { not: id } }, select: { id: true } })) {
+  if (await db.user.findFirst({
+    where: { id: { not: id }, OR: [{ email }, { pendingEmail: email }] },
+    select: { id: true },
+  })) {
     return await report("error", "Outro usuário já está usando este e-mail.");
   }
 
@@ -255,10 +261,11 @@ export async function updateUser(formData: FormData) {
         lastName,
         email,
         role: role === "ADMIN" ? Role.ADMIN : Role.LEITOR,
-        ...(emailChanged ? { emailVerified: false } : {}),
+        ...(emailChanged ? { emailVerified: false, pendingEmail: null } : {}),
       },
     });
     if (emailChanged) {
+      await tx.emailVerification.deleteMany({ where: { userId: id } });
       await tx.session.updateMany({
         where: { userId: id, revokedAt: null },
         data: { revokedAt: new Date() },

@@ -1,7 +1,7 @@
 import { Role } from "@prisma/client";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import DashboardNav from "@/components/DashboardNav";
+import SettingsAccountForm from "@/components/SettingsAccountForm";
 import ThemeToggle from "@/components/ThemeToggle";
 import { destroyCurrentSession, getCurrentUser } from "@/lib/auth";
 
@@ -31,26 +31,13 @@ export default async function SettingsPage() {
         </section>
         <section className="rounded-xl border border-line bg-white p-5 sm:p-6">
           <h2 className="text-lg font-semibold text-ink-900">Sua conta</h2>
-          <dl className="mt-4 grid gap-4 sm:grid-cols-2">
-            <div>
-              <dt className="text-xs font-medium uppercase tracking-wide text-ink-500">Nome</dt>
-              <dd className="mt-1 text-sm text-ink-900">{user.firstName} {user.lastName ?? ""}</dd>
-            </div>
-            <div>
-              <dt className="text-xs font-medium uppercase tracking-wide text-ink-500">E-mail</dt>
-              <dd className="mt-1 text-sm text-ink-900">{user.email}</dd>
-            </div>
-            <div>
-              <dt className="text-xs font-medium uppercase tracking-wide text-ink-500">Perfil</dt>
-              <dd className="mt-1 text-sm text-ink-900">{user.role === Role.ADMIN ? "Administrador" : "Usuário"}</dd>
-            </div>
-          </dl>
-          <p className="mt-4 text-sm text-ink-500">
-            Para alterar sua senha ou recuperar o acesso, use o fluxo de redefinição na tela de entrada.
-          </p>
-          <Link href="/forgot-password" className="mt-3 inline-flex text-sm font-semibold text-brand-700 underline">
-            Redefinir senha
-          </Link>
+          <SettingsAccountForm
+            firstName={user.firstName}
+            lastName={user.lastName}
+            email={user.email}
+            pendingEmail={user.pendingEmail}
+            roleLabel={user.role === Role.ADMIN ? "Administrador" : "Usuário"}
+          />
         </section>
       </div>
     </main>

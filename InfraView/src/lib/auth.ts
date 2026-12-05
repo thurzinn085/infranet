@@ -36,6 +36,7 @@ export type SessionUser = {
   firstName: string;
   lastName: string | null;
   email: string;
+  pendingEmail: string | null;
   role: "ADMIN" | "USER";
   isDeveloper: boolean;
 };
@@ -136,7 +137,40 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
     firstName: user.firstName,
     lastName: user.lastName,
     email: user.email,
+    pendingEmail: user.pendingEmail,
     role: normalizeRole(user.role),
     isDeveloper: user.isDeveloper,
   };
+}
+
+export async function updatePasswordKeepingCurrentSession(userId: string, passwordHash: string) {
+  const raw = (await cookies()).get(COOKIE_NAME)?.value;
+  const parsed = raw ? splitSessionCookie(raw) : null;
+  if (!parsed) throw new Error("A sessão atual não está disponível.");
+
+  const session = await db.session.findFirst({
+    where: {
+      userId,
+      tokenHash: hashToken(parsed.rawToken),
+      revokedAt: null,
+      expiresAt: { gt: new Date() },
+    },
+    select: { id: true },
+  });
+  if (!session) throw new Error("A sessão expirou. Entre novamente para alterar a senha.");
+
+  const now = new Date();
+  await db.$transaction(async (tx) => {
+    const activeSession = await tx.session.findFirst({
+      where: { id: session.id, userId, revokedAt: null, expiresAt: { gt: now } },
+      select: { id: true },
+    });
+    if (!activeSession) throw new Error("A sessão expirou. Entre novamente para alterar a senha.");
+
+    await tx.user.update({ where: { id: userId }, data: { passwordHash } });
+    await tx.session.updateMany({
+      where: { userId, id: { not: activeSession.id }, revokedAt: null },
+      data: { revokedAt: now },
+    });
+  });
 }

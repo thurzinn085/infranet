@@ -41,12 +41,18 @@ export default function ThemeToggle() {
   }
 
   return (
-    <div className="theme-toggle dashboard-interactive" aria-label="Preferência de tema">
-      <button type="button" className="theme-toggle-icon" aria-label="Ativar tema claro" aria-pressed={theme === "light"} onClick={() => setTheme("light")}>☀</button>
-      <button type="button" className="theme-toggle-track" aria-label={theme === "dark" ? "Ativar tema claro" : "Ativar tema escuro"} onClick={toggleTheme} aria-pressed={theme === "light"}>
+    <button
+      type="button"
+      className="theme-toggle dashboard-interactive"
+      aria-label={`Tema ${theme === "dark" ? "escuro" : "claro"} ativo. Alternar tema`}
+      aria-pressed={theme === "light"}
+      onClick={toggleTheme}
+    >
+      <span className="theme-toggle-icon" aria-hidden="true">☀</span>
+      <span className="theme-toggle-track" aria-hidden="true">
         <span className="theme-toggle-thumb" />
-      </button>
-      <button type="button" className="theme-toggle-icon" aria-label="Ativar tema escuro" aria-pressed={theme === "dark"} onClick={() => setTheme("dark")}>☾</button>
-    </div>
+      </span>
+      <span className="theme-toggle-icon" aria-hidden="true">☾</span>
+    </button>
   );
 }

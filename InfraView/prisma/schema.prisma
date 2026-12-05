@@ -19,6 +19,7 @@ model User {
   firstName                   String
   lastName                    String?
   email                       String    @unique
+  pendingEmail                String?   @unique
   emailVerified               Boolean   @default(true)
   passwordHash                String
   role                        Role      @default(LEITOR)

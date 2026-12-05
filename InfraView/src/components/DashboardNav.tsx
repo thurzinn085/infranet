@@ -39,7 +39,9 @@ export default function DashboardNav({
   const searchParams = useSearchParams();
   const navRef = useRef<HTMLElement>(null);
   const linkRefs = useRef(new Map<string, HTMLAnchorElement>());
+  const initialized = useRef(false);
   const [marker, setMarker] = useState({ x: 0, y: 0, width: 3, height: 0, visible: false });
+  const [animateMarker, setAnimateMarker] = useState(false);
   const currentSection = searchParams.get("section");
   const selectedLocationId = searchParams.get("locationId");
   const selectedLocationName = searchParams.get("location");
@@ -51,28 +53,56 @@ export default function DashboardNav({
       ? currentSection ?? "locations"
       : "dashboard";
 
-  const updateMarker = useCallback(() => {
+  const measureMarker = useCallback((key: string) => {
     const nav = navRef.current;
-    const link = linkRefs.current.get(activeKey);
-    if (!nav || !link) return;
+    const link = linkRefs.current.get(key);
+    if (!nav || !link) return null;
 
     const navRect = nav.getBoundingClientRect();
     const linkRect = link.getBoundingClientRect();
     const isDesktop = window.matchMedia("(min-width: 768px)").matches;
-    setMarker({
+    return {
       x: isDesktop ? linkRect.left - navRect.left : linkRect.left - navRect.left + (linkRect.width - 26) / 2,
       y: isDesktop ? linkRect.top - navRect.top + 8 : navRect.height - 5,
       width: isDesktop ? 3 : 26,
       height: isDesktop ? linkRect.height - 16 : 3,
       visible: true,
-    });
-  }, [activeKey]);
+    };
+  }, []);
+
+  const updateMarker = useCallback(() => {
+    const next = measureMarker(activeKey);
+    if (next) setMarker(next);
+  }, [activeKey, measureMarker]);
 
   useLayoutEffect(() => {
-    updateMarker();
+    const initialMount = !initialized.current;
+    initialized.current = true;
+    if (initialMount) {
+      const previousKey = window.sessionStorage.getItem("infraview-active-nav");
+      const previousMarker = previousKey && previousKey !== activeKey
+        ? measureMarker(previousKey)
+        : null;
+      setMarker(previousMarker ?? measureMarker(activeKey) ?? {
+        x: 0,
+        y: 0,
+        width: 3,
+        height: 0,
+        visible: false,
+      });
+      window.sessionStorage.setItem("infraview-active-nav", activeKey);
+      window.requestAnimationFrame(() => {
+        setAnimateMarker(true);
+        if (previousMarker) updateMarker();
+      });
+    } else {
+      updateMarker();
+      window.sessionStorage.setItem("infraview-active-nav", activeKey);
+    }
+
     window.addEventListener("resize", updateMarker);
     return () => window.removeEventListener("resize", updateMarker);
-  }, [updateMarker]);
+  }, [activeKey, measureMarker, updateMarker]);
 
   const dashboardLinks: { href: string; label: string; key: NavKey }[] = [
     { href: "/dashboard", label: "Dashboard", key: "dashboard" },
@@ -102,7 +132,7 @@ export default function DashboardNav({
         </Link>
         <span
           aria-hidden="true"
-          className="dashboard-nav-marker"
+          className={`dashboard-nav-marker${animateMarker ? " is-ready" : ""}`}
           style={{
             width: marker.width,
             height: marker.height,

@@ -22,6 +22,18 @@ export async function GET(req: NextRequest) {
 
   const now = new Date();
   const verified = await db.$transaction(async (tx) => {
+    const user = await tx.user.findUnique({
+      where: { id: verification.userId },
+      select: { pendingEmail: true },
+    });
+    if (!user) return false;
+    if (user.pendingEmail && await tx.user.findUnique({
+      where: { email: user.pendingEmail },
+      select: { id: true },
+    })) {
+      return false;
+    }
+
     const claimed = await tx.emailVerification.updateMany({
       where: { id: verification.id, usedAt: null, expiresAt: { gt: now } },
       data: { usedAt: now },
@@ -30,7 +42,10 @@ export async function GET(req: NextRequest) {
 
     await tx.user.update({
       where: { id: verification.userId },
-      data: { emailVerified: true },
+      data: {
+        emailVerified: true,
+        ...(user.pendingEmail ? { email: user.pendingEmail, pendingEmail: null } : {}),
+      },
     });
     await tx.emailVerification.deleteMany({
       where: { userId: verification.userId, id: { not: verification.id } },

@@ -663,23 +663,37 @@ export default async function AdminPage({
           </div>
         </Section>}
 
-        {section === "certifications" && <Section id="certifications" title={selectedLocationRecord ? `Certificações em ${selectedLocation} (${visibleTests.length})` : `Certificações · todas as salas (${visibleTests.length})`} description={selectedLocationRecord ? "Registre medições e consulte o histórico dos pontos da sala." : "Consulte os registros de certificação de todas as salas."}>
+        {section === "certifications" && <Section id="certifications" title={selectedLocationRecord ? `Certificações em ${selectedLocation} (${visibleTests.length})` : `Certificações · todas as salas (${visibleTests.length})`} description={selectedLocationRecord ? "Registre medições do ponto e consulte seu histórico. Os valores medidos são armazenados separadamente do limite de referência e do resultado." : "Consulte os registros de certificação de todas as salas."}>
+          <div className="mb-4 rounded-md border border-line bg-ink-50 p-4">
+            <p className="text-sm font-semibold text-ink-900">Dados do teste</p>
+            <p className="mt-1 text-xs leading-5 text-ink-500">
+              Escolha o ponto, a categoria cadastrada e o modo usado pelo certificador. A categoria selecionada precisa ser igual à do ponto.
+            </p>
+          </div>
           <form action={createCertification} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <PointSelect points={selectedLocationRecord ? visiblePoints : points} />
             <CopperCableSelect />
             <TestModeSelect />
-            <Field name="lengthM" label="Comprimento (m)" type="number" min="0.01" step="any" required />
-            <Field name="standard" label="Norma/referência técnica" maxLength={120} required />
-            <Field name="frequencyMhz" label="Frequência (MHz)" type="number" min="0.01" step="any" required />
-            <Field name="insertionLossDb" label="Perda de inserção (dB)" type="number" min="0" step="any" required />
-            <Field name="nextDb" label="NEXT (dB)" type="number" min="0" step="any" required />
-            <Field name="returnLossDb" label="Return Loss (dB)" type="number" min="0" step="any" required />
+            <div className="sm:col-span-2 lg:col-span-4 rounded-md border-t border-line pt-3">
+              <p className="text-sm font-semibold text-ink-900">Referência do teste</p>
+              <p className="mt-1 text-xs text-ink-500">Registre a norma e a frequência informadas pelo certificador.</p>
+            </div>
+            <Field name="standard" label="Norma de referência" hint="Identifica o padrão técnico usado pelo certificador." maxLength={120} required />
+            <Field name="frequencyMhz" label="Frequência de teste (MHz)" hint="Faixa de frequência em que a medição foi realizada." type="number" min="0.01" step="any" required />
+            <div className="sm:col-span-2 lg:col-span-4 rounded-md border-t border-line pt-3">
+              <p className="text-sm font-semibold text-ink-900">Medições</p>
+              <p className="mt-1 text-xs text-ink-500">Informe os valores lidos no equipamento, sem comparar com limites não configurados.</p>
+            </div>
+            <Field name="lengthM" label="Distância do cabo (m)" hint="Comprimento total medido. O limite depende da categoria e ainda não está configurado no sistema." type="number" min="0.01" step="any" required />
+            <Field name="insertionLossDb" label="Perda de sinal (dB)" hint="Perda de sinal ao percorrer o cabo. É um valor medido; o limite depende do critério técnico." type="number" min="0" step="any" required />
+            <Field name="nextDb" label="Interferência entre pares · NEXT (dB)" hint="Interferência que o sinal de um par de fios causa em outro par próximo." type="number" min="0" step="any" required />
+            <Field name="returnLossDb" label="Sinal refletido · Return Loss (dB)" hint="Sinal que retorna por reflexões e alterações de impedância no cabo." type="number" min="0" step="any" required />
             <Field name="performedBy" label="Realizado por" />
             <Field name="notes" label="Observações" />
             <button className={buttonClass}>Registrar medições</button>
           </form>
-          <p className="mt-3 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
-            Sem limites normativos confirmados por categoria, modo e frequência, o sistema guarda as medições como pendentes e não declara PASS/FAIL.
+          <p className="mt-4 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900" role="status">
+            <strong>Limites de referência: não configurados.</strong> As medições serão salvas como pendentes; nenhum valor medido será apresentado como aprovação ou reprovação automática.
           </p>
           <div className="mt-4 space-y-3">
             {visibleTests.map((test) => (
@@ -690,7 +704,7 @@ export default async function AdminPage({
                       {test.networkPoint.code} · {test.isAutomaticallyEvaluated
                         ? resultLabel(test.result)
                         : test.evaluationNote
-                          ? "Pendente de avaliação"
+                          ? "Pendente · limite não configurado"
                           : `Histórico: ${resultLabel(test.result)}`}
                     </span>
                     <span className="block text-xs font-medium text-brand-700">{test.networkPoint.location || "Sala não informada"}</span>
@@ -700,15 +714,15 @@ export default async function AdminPage({
                 </summary>
                 <div className="mt-4 grid gap-2 border-t border-line pt-4 lg:grid-cols-[1fr_auto]">
                   <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
-                    <Measurement label="Categoria" value={test.cableCategory?.replaceAll("_", " ") ?? "Não informada"} />
-                    <Measurement label="Modo" value={test.testMode ? test.testMode.replaceAll("_", " ") : "Não informado"} />
-                    <Measurement label="Comprimento" value={test.lengthM === null ? "—" : `${test.lengthM} m`} />
-                    <Measurement label="Norma" value={test.standard ?? "Não informada"} />
-                    <Measurement label="Frequência" value={test.frequencyMhz === null ? "—" : `${test.frequencyMhz} MHz`} />
-                    <Measurement label="Perda de inserção" value={test.insertionLossDb === null ? "—" : `${test.insertionLossDb} dB`} />
-                    <Measurement label="NEXT" value={test.nextDb === null ? "—" : `${test.nextDb} dB`} />
-                    <Measurement label="Return Loss" value={test.returnLossDb === null ? "—" : `${test.returnLossDb} dB`} />
-                    <Measurement label="Avaliação" value={test.evaluationNote ?? (test.result === TestResult.PENDENTE ? "Pendente de avaliação" : "Resultado histórico")} />
+                    <Measurement label="Categoria do cabo" value={test.cableCategory?.replaceAll("_", " ") ?? "Não informada"} />
+                    <Measurement label="Modo de teste" value={test.testMode ? test.testMode.replaceAll("_", " ") : "Não informado"} />
+                    <Measurement label="Distância medida" value={test.lengthM === null ? "—" : `${test.lengthM} m`} detail="Limite de referência por categoria: não configurado." />
+                    <Measurement label="Norma de referência" value={test.standard ?? "Não informada"} />
+                    <Measurement label="Frequência do teste" value={test.frequencyMhz === null ? "—" : `${test.frequencyMhz} MHz`} />
+                    <Measurement label="Perda de sinal medida" value={test.insertionLossDb === null ? "—" : `${test.insertionLossDb} dB`} detail="Limite de referência: não configurado." />
+                    <Measurement label="Interferência entre pares · NEXT" value={test.nextDb === null ? "—" : `${test.nextDb} dB`} detail="Limite de referência: não configurado." />
+                    <Measurement label="Sinal refletido · Return Loss" value={test.returnLossDb === null ? "—" : `${test.returnLossDb} dB`} detail="Limite de referência: não configurado." />
+                    <Measurement label="Resultado" value={test.evaluationNote ?? (test.result === TestResult.PENDENTE ? "Pendente de avaliação" : `Histórico: ${resultLabel(test.result)}`)} />
                   </dl>
                   {isCopperCableCategory(test.cableCategory) && test.testMode && !test.isAutomaticallyEvaluated && (
                     <form action={updateCertification} className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
@@ -716,12 +730,12 @@ export default async function AdminPage({
                       <PointSelect points={selectedLocationRecord ? visiblePoints : points} defaultValue={test.networkPointId} />
                       <CopperCableSelect defaultValue={test.cableCategory} />
                       <TestModeSelect defaultValue={test.testMode} />
-                      <Field name="lengthM" label="Comprimento (m)" type="number" min="0.01" step="any" defaultValue={test.lengthM ?? ""} required />
-                      <Field name="standard" label="Norma/referência técnica" maxLength={120} defaultValue={test.standard ?? ""} required />
-                      <Field name="frequencyMhz" label="Frequência (MHz)" type="number" min="0.01" step="any" defaultValue={test.frequencyMhz ?? ""} required />
-                      <Field name="insertionLossDb" label="Perda de inserção (dB)" type="number" min="0" step="any" defaultValue={test.insertionLossDb ?? ""} required />
-                      <Field name="nextDb" label="NEXT (dB)" type="number" min="0" step="any" defaultValue={test.nextDb ?? ""} required />
-                      <Field name="returnLossDb" label="Return Loss (dB)" type="number" min="0" step="any" defaultValue={test.returnLossDb ?? ""} required />
+                      <Field name="lengthM" label="Distância do cabo (m)" type="number" min="0.01" step="any" defaultValue={test.lengthM ?? ""} required />
+                      <Field name="standard" label="Norma de referência" maxLength={120} defaultValue={test.standard ?? ""} required />
+                      <Field name="frequencyMhz" label="Frequência do teste (MHz)" type="number" min="0.01" step="any" defaultValue={test.frequencyMhz ?? ""} required />
+                      <Field name="insertionLossDb" label="Perda de sinal (dB)" type="number" min="0" step="any" defaultValue={test.insertionLossDb ?? ""} required />
+                      <Field name="nextDb" label="Interferência entre pares · NEXT (dB)" type="number" min="0" step="any" defaultValue={test.nextDb ?? ""} required />
+                      <Field name="returnLossDb" label="Sinal refletido · Return Loss (dB)" type="number" min="0" step="any" defaultValue={test.returnLossDb ?? ""} required />
                       <Field name="performedBy" label="Realizado por" defaultValue={test.performedBy ?? ""} />
                       <Field name="notes" label="Observações" defaultValue={test.notes ?? ""} />
                       <button className={buttonClass}>Salvar medições</button>
@@ -918,34 +932,42 @@ function Section({ id, title, description, children }: {
 }
 
 function Field({
-  name, label, suggestions, ...props
+  name, label, hint, suggestions, ...props
 }: React.InputHTMLAttributes<HTMLInputElement> & {
   name: string;
   label: string;
+  hint?: string;
   suggestions?: readonly string[];
 }) {
   const listId = suggestions ? "switch-model-suggestions" : undefined;
 
   return (
     <label className="flex min-w-0 flex-col gap-1 text-xs font-medium text-ink-700">
-      {label}
+      <span className="flex items-center gap-1">
+        {label}
+        {hint && <abbr title={hint} aria-label={`Informação: ${hint}`} tabIndex={0} className="cursor-help rounded-full text-[11px] font-semibold text-brand-700 no-underline">ⓘ</abbr>}
+      </span>
       <input name={name} list={listId} className={inputClass} {...props} />
     </label>
   );
 }
 
 function SelectField({
-  name, label, defaultValue, required, children,
+  name, label, defaultValue, required, hint, children,
 }: {
   name: string;
   label: string;
   defaultValue?: string;
   required?: boolean;
+  hint?: string;
   children: React.ReactNode;
 }) {
   return (
     <label className="flex min-w-0 flex-col gap-1 text-xs font-medium text-ink-700">
-      {label}
+      <span className="flex items-center gap-1">
+        {label}
+        {hint && <abbr title={hint} aria-label={`Informação: ${hint}`} tabIndex={0} className="cursor-help rounded-full text-[11px] font-semibold text-brand-700 no-underline">ⓘ</abbr>}
+      </span>
       <select name={name} defaultValue={defaultValue} className={inputClass} required={required}>{children}</select>
     </label>
   );
@@ -982,11 +1004,12 @@ function InfrastructureCount({ label, value }: { label: string; value: number })
   );
 }
 
-function Measurement({ label, value }: { label: string; value: string }) {
+function Measurement({ label, value, detail }: { label: string; value: string; detail?: string }) {
   return (
     <div className="rounded-md bg-ink-50 p-3">
       <dt className="text-xs text-ink-500">{label}</dt>
       <dd className="mt-1 break-words font-medium text-ink-900">{value}</dd>
+      {detail && <dd className="mt-1 text-xs leading-5 text-ink-500">{detail}</dd>}
     </div>
   );
 }
@@ -1036,7 +1059,12 @@ function CableSelect({ defaultValue = "CAT6" }: { defaultValue?: CableCategory }
   };
 
   return (
-    <SelectField name="cableCategory" label="Categoria do cabo" defaultValue={defaultValue}>
+    <SelectField
+      name="cableCategory"
+      label="Categoria do cabo"
+      defaultValue={defaultValue}
+      hint="Os limites permitidos ainda não estão configurados para CAT5, CAT5e, CAT6 ou CAT6A."
+    >
       {Object.values(CableCategory).map((category) => <option key={category} value={category}>{labels[category]}</option>)}
     </SelectField>
   );
