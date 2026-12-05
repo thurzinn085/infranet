@@ -11,9 +11,11 @@ type Section = {
 export default function AdminSectionNav({
   sections,
   activeSection,
+  locationId,
 }: {
   sections: Section[];
   activeSection: string;
+  locationId: string;
 }) {
   const navRef = useRef<HTMLElement>(null);
   const linkRefs = useRef(new Map<string, HTMLAnchorElement>());
@@ -84,7 +86,7 @@ export default function AdminSectionNav({
             if (node) linkRefs.current.set(item.id, node);
             else linkRefs.current.delete(item.id);
           }}
-          href={`/admin?section=${item.id}`}
+          href={`/admin?section=${item.id}&locationId=${encodeURIComponent(locationId)}`}
           aria-current={activeSection === item.id ? "page" : undefined}
           className={`dashboard-interactive group flex shrink-0 items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium ${
             activeSection === item.id

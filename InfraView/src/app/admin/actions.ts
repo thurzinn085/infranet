@@ -1,6 +1,6 @@
 "use server";
 
-import { CableCategory, Prisma, Role, TestResult } from "@prisma/client";
+import { CableCategory, Prisma, Role, TestMode } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -9,6 +9,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { normalizeInfrastructureLocation } from "@/lib/locations";
 import { hashPassword, isPasswordValid } from "@/lib/password";
+import { sendVerificationEmail } from "@/lib/email";
 
 const idSchema = z.string().trim().min(1);
 const nameSchema = z.string().trim().min(1).max(120);
@@ -44,6 +45,10 @@ async function currentAdminContext() {
   if (locationId) context.set("locationId", locationId);
   else if (location) context.set("location", location);
   if (nextSection && adminSections.has(nextSection)) context.set("nextSection", nextSection);
+  const userId = params.get("userId")?.trim();
+  const search = params.get("q")?.trim();
+  if (userId) context.set("userId", userId);
+  if (search) context.set("q", search);
   return context.toString();
 }
 
@@ -187,16 +192,31 @@ export async function createUser(formData: FormData) {
     return await report("error", "Já existe uma conta cadastrada com este e-mail.");
   }
   const passwordHash = await hashPassword(password);
-  await db.user.create({
+  const createdUser = await db.user.create({
     data: {
       firstName,
       lastName,
       email,
+      emailVerified: false,
       role: role === "ADMIN" ? Role.ADMIN : Role.LEITOR,
       passwordHash,
     },
+    select: { id: true, email: true },
   });
-  await refreshAdmin("Usuário criado.");
+  try {
+    const requestHeaders = await headers();
+    const origin = requestHeaders.get("origin");
+    const host = requestHeaders.get("x-forwarded-host") ?? requestHeaders.get("host");
+    const protocol = requestHeaders.get("x-forwarded-proto") ?? "http";
+    await sendVerificationEmail(createdUser.id, createdUser.email, origin ?? (host ? `${protocol}://${host}` : ""));
+  } catch (error) {
+    console.error(
+      "Falha ao enviar confirmação da conta criada pelo administrador:",
+      error instanceof Error ? error.message : "erro desconhecido"
+    );
+    return await report("error", "A conta foi criada, mas o envio do e-mail de confirmação falhou. Confira a configuração de e-mail e reenvie a confirmação.");
+  }
+  await refreshAdmin("Usuário criado. Uma mensagem de confirmação foi enviada.");
 }
 
 export async function updateUser(formData: FormData) {
@@ -208,29 +228,60 @@ export async function updateUser(formData: FormData) {
     return await report("error", "Outro usuário já está usando este e-mail.");
   }
 
-  const error = await db.$transaction(async (tx) => {
-    const target = await tx.user.findUnique({ where: { id }, select: { role: true, isDeveloper: true } });
-    if (!target) return "Usuário não encontrado.";
+  const outcome = await db.$transaction(async (tx) => {
+    const target = await tx.user.findUnique({
+      where: { id },
+      select: { role: true, isDeveloper: true, email: true },
+    });
+    if (!target) return { error: "Usuário não encontrado.", emailChanged: false };
     if (target.isDeveloper && role !== Role.ADMIN) {
-      return "A conta do desenvolvedor deve permanecer administradora.";
+      return { error: "A conta do desenvolvedor deve permanecer administradora.", emailChanged: false };
     }
     if (target.isDeveloper && id !== admin.id) {
-      return "A conta do desenvolvedor não pode ser alterada por outro administrador.";
+      return { error: "A conta do desenvolvedor não pode ser alterada por outro administrador.", emailChanged: false };
     }
     if (id === admin.id && role !== Role.ADMIN) {
-      return "Não é possível remover seu próprio perfil de administrador.";
+      return { error: "Não é possível remover seu próprio perfil de administrador.", emailChanged: false };
     }
     if (target.role === Role.ADMIN && role !== Role.ADMIN) {
       const admins = await tx.user.count({ where: { role: Role.ADMIN } });
-      if (admins <= 1) return "Não é possível remover o último administrador.";
+      if (admins <= 1) return { error: "Não é possível remover o último administrador.", emailChanged: false };
     }
+    const emailChanged = target.email !== email;
     await tx.user.update({
       where: { id },
-      data: { firstName, lastName, email, role: role === "ADMIN" ? Role.ADMIN : Role.LEITOR },
+      data: {
+        firstName,
+        lastName,
+        email,
+        role: role === "ADMIN" ? Role.ADMIN : Role.LEITOR,
+        ...(emailChanged ? { emailVerified: false } : {}),
+      },
     });
-    return null;
+    if (emailChanged) {
+      await tx.session.updateMany({
+        where: { userId: id, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+    }
+    return { error: null, emailChanged };
   }, { isolationLevel: "Serializable" });
-  if (error) return await report("error", error);
+  if (outcome.error) return await report("error", outcome.error);
+  if (outcome.emailChanged) {
+    try {
+      const requestHeaders = await headers();
+      const origin = requestHeaders.get("origin");
+      const host = requestHeaders.get("x-forwarded-host") ?? requestHeaders.get("host");
+      const protocol = requestHeaders.get("x-forwarded-proto") ?? "http";
+      await sendVerificationEmail(id, email, origin ?? (host ? `${protocol}://${host}` : ""));
+    } catch (error) {
+      console.error(
+        "Falha ao enviar confirmação do novo e-mail:",
+        error instanceof Error ? error.message : "erro desconhecido"
+      );
+      return await report("error", "Os dados foram atualizados, mas a confirmação do novo e-mail não foi enviada. A conta continuará desativada até a confirmação.");
+    }
+  }
   await refreshAdmin("Usuário atualizado.");
 }
 
@@ -662,37 +713,70 @@ export async function deleteNetworkPoint(formData: FormData) {
 
 const certificationFields = z.object({
   networkPointId: idSchema,
-  result: z.nativeEnum(TestResult),
+  cableCategory: z.enum(["CAT5", "CAT5E", "CAT6", "CAT6A"]),
+  testMode: z.nativeEnum(TestMode),
+  lengthM: z.coerce.number().finite().positive(),
+  standard: z.string().trim().min(1).max(120),
+  frequencyMhz: z.coerce.number().finite().positive(),
+  insertionLossDb: z.coerce.number().finite().min(0),
+  nextDb: z.coerce.number().finite().min(0),
+  returnLossDb: z.coerce.number().finite().min(0),
   performedBy: optionalText,
   notes: optionalText,
 });
 export async function createCertification(formData: FormData) {
   const user = await requireUser();
   const parsed = certificationFields.safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return await report("error", "Selecione um ponto e um resultado para a certificação.");
-  if (!await db.networkPoint.findFirst({
+  if (!parsed.success) return await report("error", parsed.error.issues[0]?.message ?? "Confira os dados da medição.");
+  const point = await db.networkPoint.findFirst({
     where: { id: parsed.data.networkPointId, ...ownerScope(user) },
-    select: { id: true },
-  })) return await report("error", "Ponto não encontrado na sua infraestrutura.");
-  await db.certificationTest.create({ data: parsed.data });
-  await refreshAdmin("Certificação registrada.");
+    select: { id: true, cableCategory: true },
+  });
+  if (!point) return await report("error", "Ponto não encontrado na sua infraestrutura.");
+  if (point.cableCategory !== parsed.data.cableCategory) {
+    return await report("error", "A categoria da medição deve corresponder à categoria cadastrada no ponto de rede.");
+  }
+  await db.certificationTest.create({
+    data: {
+      ...parsed.data,
+      result: "PENDENTE",
+      evaluationNote: "Limites normativos oficiais não configurados; resultado PASS/FAIL não calculado.",
+    },
+  });
+  await refreshAdmin("Medições registradas como pendentes de avaliação normativa.");
 }
 export async function updateCertification(formData: FormData) {
   const user = await requireUser();
   const parsed = certificationFields.extend({ id: idSchema }).safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return await report("error", "Confira os dados da certificação.");
+  if (!parsed.success) return await report("error", parsed.error.issues[0]?.message ?? "Confira os dados da medição.");
   const { id, ...data } = parsed.data;
   const existing = await db.certificationTest.findFirst({
     where: { id, networkPoint: ownerScope(user) },
-    select: { id: true },
+    select: { id: true, isAutomaticallyEvaluated: true },
   });
-  if (!existing) return await report("error", "Certificação não encontrada na sua infraestrutura.");
-  if (!await db.networkPoint.findFirst({
+  if (!existing) return await report("error", "Medição não encontrada na sua infraestrutura.");
+  if (existing.isAutomaticallyEvaluated) {
+    return await report("error", "Um resultado avaliado automaticamente é imutável; registre uma nova medição para reavaliar o ponto.");
+  }
+  const point = await db.networkPoint.findFirst({
     where: { id: data.networkPointId, ...ownerScope(user) },
-    select: { id: true },
-  })) return await report("error", "Ponto não encontrado na sua infraestrutura.");
-  await db.certificationTest.update({ where: { id }, data });
-  await refreshAdmin("Certificação atualizada.");
+    select: { id: true, cableCategory: true },
+  });
+  if (!point) return await report("error", "Ponto não encontrado na sua infraestrutura.");
+  if (point.cableCategory !== data.cableCategory) {
+    return await report("error", "A categoria da medição deve corresponder à categoria cadastrada no ponto de rede.");
+  }
+  await db.certificationTest.update({
+    where: { id },
+    data: {
+      ...data,
+      result: "PENDENTE",
+      failReasons: null,
+      evaluationNote: "Limites normativos oficiais não configurados; resultado PASS/FAIL não calculado.",
+      isAutomaticallyEvaluated: false,
+    },
+  });
+  await refreshAdmin("Medições atualizadas e mantidas como pendentes de avaliação normativa.");
 }
 export async function deleteCertification(formData: FormData) {
   const user = await requireUser();

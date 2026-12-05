@@ -1,4 +1,4 @@
-import { CableCategory, Role, TestResult } from "@prisma/client";
+import { CableCategory, Role, TestMode, TestResult } from "@prisma/client";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { destroyCurrentSession, getCurrentUser, normalizeRole } from "@/lib/auth";
@@ -8,6 +8,7 @@ import { findBomPriceReference } from "@/lib/bom-reference";
 import DashboardNav from "@/components/DashboardNav";
 import ThemeToggle from "@/components/ThemeToggle";
 import BomItemForm from "./BomItemForm";
+import AdminSectionNav from "./AdminSectionNav";
 import ConfirmButton from "./ConfirmButton";
 import {
   createBomItem,
@@ -59,6 +60,8 @@ export default async function AdminPage({
     location?: string;
     locationId?: string;
     nextSection?: string;
+    q?: string;
+    userId?: string;
   }>;
 }) {
   const params = await searchParams;
@@ -73,7 +76,19 @@ export default async function AdminPage({
 
   const [users, racks, switches, patchPanels, points, tests, bomItems, bomSettings, locationRecords] =
     await Promise.all([
-      user.role === Role.ADMIN ? db.user.findMany({ orderBy: { createdAt: "asc" } }) : [],
+      user.role === Role.ADMIN ? db.user.findMany({
+        select: {
+          id: true,
+          firstName: true,
+          lastName: true,
+          email: true,
+          emailVerified: true,
+          role: true,
+          isDeveloper: true,
+          createdAt: true,
+        },
+        orderBy: { createdAt: "asc" },
+      }) : [],
       db.rack.findMany({ where: user.role === Role.ADMIN ? {} : { ownerId: user.id }, orderBy: { name: "asc" } }),
       db.switch.findMany({ where: user.role === Role.ADMIN ? {} : { ownerId: user.id }, include: { rack: true }, orderBy: { name: "asc" } }),
       db.patchPanel.findMany({ where: user.role === Role.ADMIN ? {} : { ownerId: user.id }, include: { rack: true }, orderBy: { name: "asc" } }),
@@ -122,7 +137,7 @@ export default async function AdminPage({
   )
     ? params.nextSection!
     : "racks";
-  const selectedLocationRecord = locationScopedSections.has(section)
+  const selectedLocationRecord = locationScopedSections.has(section) || (section === "certifications" && params.locationId)
     ? params.locationId
       ? availableLocations.find((location) => location.id === params.locationId)
       : params.location
@@ -162,6 +177,18 @@ export default async function AdminPage({
   const visibleTests = section === "certifications" && !selectedLocationRecord
     ? tests
     : tests.filter((test) => visiblePointIds.has(test.networkPointId));
+  const userSearch = (params.q ?? "").trim().toLocaleLowerCase("pt-BR");
+  const filteredUsers = users.filter((account) =>
+    `${account.firstName} ${account.lastName ?? ""} ${account.email}`.toLocaleLowerCase("pt-BR").includes(userSearch)
+  );
+  const selectedUser = params.userId ? users.find((account) => account.id === params.userId) : undefined;
+  const selectedUserLocations = selectedUser
+    ? locationRecords.filter((location) => location.ownerId === selectedUser.id)
+    : [];
+  const selectedUserRacks = selectedUser ? racks.filter((rack) => rack.ownerId === selectedUser.id) : [];
+  const selectedUserSwitches = selectedUser ? switches.filter((item) => item.ownerId === selectedUser.id) : [];
+  const selectedUserPatchPanels = selectedUser ? patchPanels.filter((item) => item.ownerId === selectedUser.id) : [];
+  const selectedUserPoints = selectedUser ? points.filter((point) => point.ownerId === selectedUser.id) : [];
   const infrastructureOverview = user.role === Role.ADMIN && selectedLocationRecord
     ? users.filter((account) => account.id === selectedLocationRecord.ownerId).map((account) => ({
         id: account.id,
@@ -188,8 +215,8 @@ export default async function AdminPage({
       <header className="dashboard-topbar flex items-center justify-between border-b border-line bg-white px-4 py-3 sm:px-6">
         <div>
           {user.role === Role.ADMIN && (
-            <span className="hidden items-center gap-2 rounded-full border border-emerald-400/20 bg-emerald-400/10 px-3 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-300 sm:inline-flex">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_10px_#34d399]" />
+            <span className="hidden items-center gap-2 rounded-full border border-cyan-400/20 bg-cyan-400/10 px-3 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-cyan-300 sm:inline-flex">
+              <span className="h-1.5 w-1.5 rounded-full bg-cyan-400 shadow-[0_0_10px_#22d3ee]" />
               Admin console
             </span>
           )}
@@ -219,6 +246,7 @@ export default async function AdminPage({
         </div>
 
           {selectedLocationRecord && (
+            <>
             <div className="location-context flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-white px-4 py-3">
               <p className="text-sm text-ink-500">
                 Infraestrutura em <strong className="font-semibold text-ink-900">{selectedLocationRecord.name}</strong>
@@ -230,6 +258,18 @@ export default async function AdminPage({
                 Trocar sala
               </Link>
             </div>
+            <AdminSectionNav
+              locationId={selectedLocationRecord.id}
+              activeSection={section}
+              sections={[
+                { id: "racks", label: "Racks" },
+                { id: "switches", label: "Switches" },
+                { id: "patch-panels", label: "Patch panels" },
+                { id: "network-points", label: "Pontos de rede" },
+                { id: "certifications", label: "Certificações" },
+              ]}
+            />
+            </>
           )}
 
           <div key={section} className="admin-section-enter min-w-0 space-y-6">
@@ -346,7 +386,13 @@ export default async function AdminPage({
               </div>
             </Section>}
 
-            {section === "users" && user.role === Role.ADMIN && <Section title={`Usuários (${users.length})`} description="Crie contas e altere nome, e-mail e nível de acesso.">
+            {section === "users" && user.role === Role.ADMIN && <Section title={`Usuários (${users.length})`} description="Pesquise contas, confira a infraestrutura associada e gerencie acesso.">
+          <form method="get" action="/admin" className="mb-4 flex flex-wrap items-end gap-3">
+            <input type="hidden" name="section" value="users" />
+            <Field name="q" label="Buscar por nome ou e-mail" defaultValue={params.q ?? ""} />
+            <button className={buttonClass}>Buscar</button>
+            {params.q && <Link href="/admin?section=users" className="rounded-md border border-line px-4 py-2 text-sm font-medium text-ink-700">Limpar</Link>}
+          </form>
           <form action={createUser} className="grid gap-3 rounded-md bg-ink-100 p-4 sm:grid-cols-2 lg:grid-cols-4">
             <Field name="firstName" label="Nome" required />
             <Field name="lastName" label="Sobrenome" />
@@ -355,22 +401,75 @@ export default async function AdminPage({
             <RoleSelect />
             <button className={buttonClass}>Criar usuário</button>
           </form>
+          {selectedUser && (
+            <article className="mt-4 rounded-lg border border-brand-700/30 bg-brand-50 p-4">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h3 className="font-semibold text-ink-900">{selectedUser.firstName} {selectedUser.lastName ?? ""}</h3>
+                  <p className="mt-1 text-sm text-ink-500">{selectedUser.email} · {roleLabel(normalizeRole(selectedUser.role))}</p>
+                  <p className="mt-1 text-xs text-ink-500">
+                    E-mail {selectedUser.emailVerified ? "confirmado" : "não confirmado"} · conta criada em {selectedUser.createdAt.toLocaleDateString("pt-BR")}
+                  </p>
+                </div>
+                <Link href={`/admin?section=users${params.q ? `&q=${encodeURIComponent(params.q)}` : ""}`} className="text-sm font-semibold text-brand-700 underline">Fechar detalhes</Link>
+              </div>
+              <dl className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <InfrastructureCount label="Racks" value={selectedUserRacks.length} />
+                <InfrastructureCount label="Switches" value={selectedUserSwitches.length} />
+                <InfrastructureCount label="Patch panels" value={selectedUserPatchPanels.length} />
+                <InfrastructureCount label="Pontos de rede" value={selectedUserPoints.length} />
+              </dl>
+              <div className="mt-4">
+                <h4 className="text-sm font-semibold text-ink-900">Infraestruturas e salas</h4>
+                {selectedUserLocations.length === 0 ? (
+                  <p className="mt-2 text-sm text-ink-500">Esta conta ainda não cadastrou salas.</p>
+                ) : (
+                  <ul className="mt-2 grid gap-2 sm:grid-cols-2">
+                    {selectedUserLocations.map((location) => {
+                      const roomRackIds = new Set(selectedUserRacks
+                        .filter((rack) => rack.location === location.name)
+                        .map((rack) => rack.id));
+                      const roomRacks = roomRackIds.size;
+                      const roomSwitches = selectedUserSwitches.filter((item) => item.rackId && roomRackIds.has(item.rackId)).length;
+                      const roomPatchPanels = selectedUserPatchPanels.filter((panel) => panel.rackId && roomRackIds.has(panel.rackId)).length;
+                      const roomPoints = selectedUserPoints.filter((point) =>
+                        point.location === location.name ||
+                        (point.patchPanelPort?.patchPanel.rackId != null && roomRackIds.has(point.patchPanelPort.patchPanel.rackId)) ||
+                        (point.switchPort?.switch.rackId != null && roomRackIds.has(point.switchPort.switch.rackId))
+                      ).length;
+                      return (
+                        <li key={location.id} className="rounded-md border border-line bg-white p-3">
+                          <Link href={`/admin?section=racks&locationId=${encodeURIComponent(location.id)}`} className="font-medium text-brand-700 underline">
+                            {location.name}
+                          </Link>
+                          <p className="mt-1 text-xs text-ink-500">{roomRacks} racks · {roomSwitches} switches · {roomPatchPanels} patch panels · {roomPoints} pontos</p>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
+            </article>
+          )}
           <div className="mt-4 space-y-3">
-            {users.map((account) => (
+            {filteredUsers.map((account) => (
               <details key={account.id} className="rounded-md border border-line p-3">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
                   <span>
                     <span className="block font-medium text-ink-900">
                       {account.firstName} {account.lastName}
-                      {account.isDeveloper && <span className="ml-2 rounded-full border border-blue-400/30 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-blue-300">Desenvolvedor</span>}
+                      {account.isDeveloper && <span className="ml-2 rounded-full border border-cyan-400/30 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-cyan-300">Desenvolvedor</span>}
                     </span>
                     <span className="text-sm text-ink-500">{account.email} · {roleLabel(normalizeRole(account.role))}</span>
                   </span>
-                  <span className="text-sm font-medium text-ink-700">Editar <span aria-hidden="true">⌄</span></span>
+                  <span className="flex items-center gap-3">
+                    <Link href={`/admin?section=users&userId=${encodeURIComponent(account.id)}${params.q ? `&q=${encodeURIComponent(params.q)}` : ""}`} className="text-sm font-semibold text-brand-700 underline">Detalhes</Link>
+                    <span className="text-sm font-medium text-ink-700">Editar <span aria-hidden="true">⌄</span></span>
+                  </span>
                 </summary>
                 <div className="mt-4 space-y-3 border-t border-line pt-4">
                   {account.isDeveloper && account.id !== user.id ? (
-                    <p className="rounded-md border border-blue-400/20 bg-blue-400/5 p-3 text-sm text-ink-600">
+                    <p className="rounded-md border border-cyan-400/20 bg-cyan-400/5 p-3 text-sm text-ink-600">
                       Conta protegida do desenvolvedor. Apenas o próprio desenvolvedor pode alterar seus dados ou senha.
                     </p>
                   ) : (
@@ -564,34 +663,70 @@ export default async function AdminPage({
           </div>
         </Section>}
 
-        {section === "certifications" && <Section id="certifications" title={selectedLocationRecord ? `Certificações em ${selectedLocation} (${visibleTests.length})` : `Certificações · todas as salas (${visibleTests.length})`} description={selectedLocationRecord ? "Registre e atualize os testes dos pontos de rede da sala selecionada." : "Consulte os registros de certificação de todas as salas."}>
+        {section === "certifications" && <Section id="certifications" title={selectedLocationRecord ? `Certificações em ${selectedLocation} (${visibleTests.length})` : `Certificações · todas as salas (${visibleTests.length})`} description={selectedLocationRecord ? "Registre medições e consulte o histórico dos pontos da sala." : "Consulte os registros de certificação de todas as salas."}>
           <form action={createCertification} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <PointSelect points={selectedLocationRecord ? visiblePoints : points} />
-            <ResultSelect />
+            <CopperCableSelect />
+            <TestModeSelect />
+            <Field name="lengthM" label="Comprimento (m)" type="number" min="0.01" step="any" required />
+            <Field name="standard" label="Norma/referência técnica" maxLength={120} required />
+            <Field name="frequencyMhz" label="Frequência (MHz)" type="number" min="0.01" step="any" required />
+            <Field name="insertionLossDb" label="Perda de inserção (dB)" type="number" min="0" step="any" required />
+            <Field name="nextDb" label="NEXT (dB)" type="number" min="0" step="any" required />
+            <Field name="returnLossDb" label="Return Loss (dB)" type="number" min="0" step="any" required />
             <Field name="performedBy" label="Realizado por" />
             <Field name="notes" label="Observações" />
-            <button className={buttonClass}>Registrar teste</button>
+            <button className={buttonClass}>Registrar medições</button>
           </form>
+          <p className="mt-3 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+            Sem limites normativos confirmados por categoria, modo e frequência, o sistema guarda as medições como pendentes e não declara PASS/FAIL.
+          </p>
           <div className="mt-4 space-y-3">
             {visibleTests.map((test) => (
               <details key={test.id} className="rounded-md border border-line p-3">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
                   <span>
-                    <span className="block font-medium text-ink-900">{test.networkPoint.code} · {resultLabel(test.result)}</span>
+                    <span className="block font-medium text-ink-900">
+                      {test.networkPoint.code} · {test.isAutomaticallyEvaluated
+                        ? resultLabel(test.result)
+                        : test.evaluationNote
+                          ? "Pendente de avaliação"
+                          : `Histórico: ${resultLabel(test.result)}`}
+                    </span>
                     <span className="block text-xs font-medium text-brand-700">{test.networkPoint.location || "Sala não informada"}</span>
                     <span className="text-sm text-ink-500">{test.performedAt.toLocaleDateString("pt-BR")} · {test.performedBy || "Responsável não informado"}</span>
                   </span>
-                  <span className="text-sm font-medium text-ink-700">Editar <span aria-hidden="true">⌄</span></span>
+                  <span className="text-sm font-medium text-ink-700">Medições <span aria-hidden="true">⌄</span></span>
                 </summary>
                 <div className="mt-4 grid gap-2 border-t border-line pt-4 lg:grid-cols-[1fr_auto]">
-                  <form action={updateCertification} className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-                    <input type="hidden" name="id" value={test.id} />
-                    <PointSelect points={selectedLocationRecord ? visiblePoints : points} defaultValue={test.networkPointId} />
-                    <ResultSelect defaultValue={test.result} />
-                    <Field name="performedBy" label="Realizado por" defaultValue={test.performedBy ?? ""} />
-                    <Field name="notes" label="Observações" defaultValue={test.notes ?? ""} />
-                    <button className={buttonClass}>Salvar teste</button>
-                  </form>
+                  <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
+                    <Measurement label="Categoria" value={test.cableCategory?.replaceAll("_", " ") ?? "Não informada"} />
+                    <Measurement label="Modo" value={test.testMode ? test.testMode.replaceAll("_", " ") : "Não informado"} />
+                    <Measurement label="Comprimento" value={test.lengthM === null ? "—" : `${test.lengthM} m`} />
+                    <Measurement label="Norma" value={test.standard ?? "Não informada"} />
+                    <Measurement label="Frequência" value={test.frequencyMhz === null ? "—" : `${test.frequencyMhz} MHz`} />
+                    <Measurement label="Perda de inserção" value={test.insertionLossDb === null ? "—" : `${test.insertionLossDb} dB`} />
+                    <Measurement label="NEXT" value={test.nextDb === null ? "—" : `${test.nextDb} dB`} />
+                    <Measurement label="Return Loss" value={test.returnLossDb === null ? "—" : `${test.returnLossDb} dB`} />
+                    <Measurement label="Avaliação" value={test.evaluationNote ?? (test.result === TestResult.PENDENTE ? "Pendente de avaliação" : "Resultado histórico")} />
+                  </dl>
+                  {isCopperCableCategory(test.cableCategory) && test.testMode && !test.isAutomaticallyEvaluated && (
+                    <form action={updateCertification} className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                      <input type="hidden" name="id" value={test.id} />
+                      <PointSelect points={selectedLocationRecord ? visiblePoints : points} defaultValue={test.networkPointId} />
+                      <CopperCableSelect defaultValue={test.cableCategory} />
+                      <TestModeSelect defaultValue={test.testMode} />
+                      <Field name="lengthM" label="Comprimento (m)" type="number" min="0.01" step="any" defaultValue={test.lengthM ?? ""} required />
+                      <Field name="standard" label="Norma/referência técnica" maxLength={120} defaultValue={test.standard ?? ""} required />
+                      <Field name="frequencyMhz" label="Frequência (MHz)" type="number" min="0.01" step="any" defaultValue={test.frequencyMhz ?? ""} required />
+                      <Field name="insertionLossDb" label="Perda de inserção (dB)" type="number" min="0" step="any" defaultValue={test.insertionLossDb ?? ""} required />
+                      <Field name="nextDb" label="NEXT (dB)" type="number" min="0" step="any" defaultValue={test.nextDb ?? ""} required />
+                      <Field name="returnLossDb" label="Return Loss (dB)" type="number" min="0" step="any" defaultValue={test.returnLossDb ?? ""} required />
+                      <Field name="performedBy" label="Realizado por" defaultValue={test.performedBy ?? ""} />
+                      <Field name="notes" label="Observações" defaultValue={test.notes ?? ""} />
+                      <button className={buttonClass}>Salvar medições</button>
+                    </form>
+                  )}
                   <form action={deleteCertification} className="flex items-end">
                     <input type="hidden" name="id" value={test.id} />
                     <ConfirmButton message={`Excluir o teste do ponto ${test.networkPoint.code}?`}>Excluir</ConfirmButton>
@@ -847,6 +982,15 @@ function InfrastructureCount({ label, value }: { label: string; value: number })
   );
 }
 
+function Measurement({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-md bg-ink-50 p-3">
+      <dt className="text-xs text-ink-500">{label}</dt>
+      <dd className="mt-1 break-words font-medium text-ink-900">{value}</dd>
+    </div>
+  );
+}
+
 function RoleSelect({ defaultValue = "USER" }: { defaultValue?: "ADMIN" | "USER" }) {
   return (
     <SelectField name="role" label="Perfil" defaultValue={defaultValue}>
@@ -898,12 +1042,32 @@ function CableSelect({ defaultValue = "CAT6" }: { defaultValue?: CableCategory }
   );
 }
 
-function ResultSelect({ defaultValue = "PENDENTE" }: { defaultValue?: TestResult }) {
+function CopperCableSelect({ defaultValue = "CAT6" }: {
+  defaultValue?: "CAT5" | "CAT5E" | "CAT6" | "CAT6A";
+}) {
+  const categories: { value: "CAT5" | "CAT5E" | "CAT6" | "CAT6A"; label: string }[] = [
+    { value: "CAT5", label: "CAT5 — cobre" },
+    { value: "CAT5E", label: "CAT5e — cobre" },
+    { value: "CAT6", label: "CAT6 — cobre" },
+    { value: "CAT6A", label: "CAT6A — cobre" },
+  ];
+
   return (
-    <SelectField name="result" label="Resultado" defaultValue={defaultValue}>
-      <option value="PENDENTE">Pendente</option>
-      <option value="PASS">Aprovado</option>
-      <option value="FAIL">Reprovado</option>
+    <SelectField name="cableCategory" label="Categoria do cabo" defaultValue={defaultValue}>
+      {categories.map((category) => <option key={category.value} value={category.value}>{category.label}</option>)}
+    </SelectField>
+  );
+}
+
+function isCopperCableCategory(category: CableCategory | null): category is "CAT5" | "CAT5E" | "CAT6" | "CAT6A" {
+  return category === "CAT5" || category === "CAT5E" || category === "CAT6" || category === "CAT6A";
+}
+
+function TestModeSelect({ defaultValue = "PERMANENT_LINK" }: { defaultValue?: TestMode }) {
+  return (
+    <SelectField name="testMode" label="Modo de teste" defaultValue={defaultValue}>
+      <option value="PERMANENT_LINK">Permanent Link</option>
+      <option value="CHANNEL">Channel</option>
     </SelectField>
   );
 }

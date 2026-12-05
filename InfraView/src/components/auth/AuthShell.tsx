@@ -69,7 +69,7 @@ export default function AuthShell({
       <div className="auth-card relative w-full max-w-[1100px] overflow-hidden rounded-[28px] border border-[#2b2b2b] bg-[#101010] md:h-[min(680px,calc(100svh_-_48px))] md:min-h-[620px]">
         <section
           aria-label="Apresentação"
-          className={`auth-feature relative mx-[10px] mt-[10px] flex h-[164px] flex-col justify-center overflow-hidden rounded-[20px] bg-[#C8FF00] px-5 py-5 text-[#101010] transition-transform duration-[800ms] ease-[cubic-bezier(.77,0,.18,1)] md:absolute           md:inset-y-[10px] md:left-[10px] md:mx-0 md:mt-0 md:h-auto md:w-[calc(50%_-_20px)] md:px-10 md:py-9 ${
+          className={`auth-feature relative mx-[10px] mt-[10px] flex h-[164px] flex-col justify-center overflow-hidden rounded-[20px] bg-[#D99A57] px-5 py-5 text-[#211f19] transition-transform duration-[800ms] ease-[cubic-bezier(.77,0,.18,1)] md:absolute           md:inset-y-[10px] md:left-[10px] md:mx-0 md:mt-0 md:h-auto md:w-[calc(50%_-_20px)] md:px-10 md:py-9 ${
           movingSignup ? "md:translate-x-[calc(100%_+_20px)]" : "md:translate-x-0"
           }`}
         >
@@ -99,7 +99,7 @@ export default function AuthShell({
         <div className="auth-mode-switch relative mx-[10px] mt-3 grid grid-cols-2 rounded-xl border border-[#2b2b2b] bg-[#171717] p-1 md:hidden">
           <span
             aria-hidden="true"
-            className={`auth-mode-indicator absolute h-10 w-[calc(50%_-_4px)] rounded-lg bg-[#C8FF00] transition-transform duration-500 ease-[cubic-bezier(.77,0,.18,1)] ${
+            className={`auth-mode-indicator absolute h-10 w-[calc(50%_-_4px)] rounded-lg bg-[#D99A57] transition-transform duration-500 ease-[cubic-bezier(.77,0,.18,1)] ${
               movingSignup ? "translate-x-full" : "translate-x-0"
             }`}
           />
@@ -107,7 +107,7 @@ export default function AuthShell({
             type="button"
             aria-pressed={!movingSignup}
             onClick={() => setMode("login")}
-            className={`relative z-10 min-h-10 rounded-lg font-display text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C8FF00] ${
+            className={`relative z-10 min-h-10 rounded-lg font-display text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D99A57] ${
               movingSignup ? "text-white" : "text-[#101010]"
             }`}
           >
@@ -117,7 +117,7 @@ export default function AuthShell({
             type="button"
             aria-pressed={movingSignup}
             onClick={() => setMode("signup")}
-            className={`relative z-10 min-h-10 rounded-lg font-display text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C8FF00] ${
+            className={`relative z-10 min-h-10 rounded-lg font-display text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D99A57] ${
               movingSignup ? "text-[#101010]" : "text-white"
             }`}
           >

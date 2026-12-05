@@ -45,6 +45,8 @@ export default function DashboardNav({
   const selectedLocationName = searchParams.get("location");
   const activeKey = pathname === "/dashboard"
     ? "dashboard"
+    : pathname === "/settings"
+    ? "settings"
     : pathname === "/admin"
       ? currentSection ?? "locations"
       : "dashboard";
@@ -76,7 +78,8 @@ export default function DashboardNav({
     { href: "/dashboard", label: "Dashboard", key: "dashboard" },
     { href: "/admin?section=bom", label: "Materiais (BOM)", key: "bom" },
     { href: "/admin?section=certifications", label: "Certificações", key: "certifications" },
-    { href: role === "ADMIN" ? "/admin?section=users" : "/admin?section=bom", label: "Configurações", key: "settings" },
+    ...(role === "ADMIN" ? [{ href: "/admin?section=users", label: "Usuários", key: "users" as const }] : []),
+    { href: "/settings", label: "Configurações", key: "settings" },
   ];
 
   function getHref(item: { href: string; key: NavKey }) {

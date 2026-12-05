@@ -19,7 +19,7 @@ const TextField = forwardRef<HTMLInputElement, Props>(
           id={fieldId}
           className={`min-h-12 rounded-xl border bg-[#171717] px-3 text-base text-white placeholder:text-[#777]
             outline-none transition-colors
-            focus:border-[#C8FF00] focus:ring-2 focus:ring-[#C8FF00]/20
+            focus:border-[#D99A57] focus:ring-2 focus:ring-[#D99A57]/20
             ${error ? "border-white/70" : "border-[#2b2b2b]"}`}
           aria-invalid={!!error}
           aria-describedby={error ? `${fieldId}-error` : hint ? `${fieldId}-hint` : undefined}

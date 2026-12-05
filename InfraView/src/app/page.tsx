@@ -13,10 +13,6 @@ export default async function HomePage() {
           <span className="landing-brand-mark">I</span>
           <span>InfraView</span>
         </Link>
-        <div className="landing-nav-actions">
-          <Link href="/login" className="landing-login">Entrar</Link>
-          <Link href="/register" className="landing-cta">Criar conta</Link>
-        </div>
       </nav>
       <section className="landing-hero">
         <div className="landing-copy">

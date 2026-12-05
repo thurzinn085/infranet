@@ -55,7 +55,7 @@ export default function ResetPasswordForm({ token }: { token: string }) {
         <p role="alert" className="text-sm leading-6 text-white">
           Link inválido ou incompleto. Solicite uma nova redefinição de senha.
         </p>
-        <Link href="/forgot-password" className="text-center text-sm font-medium text-[#C8FF00] underline-offset-4 hover:underline">
+        <Link href="/forgot-password" className="text-center text-sm font-medium text-[#D99A57] underline-offset-4 hover:underline">
           Solicitar novo link
         </Link>
       </div>
@@ -65,10 +65,10 @@ export default function ResetPasswordForm({ token }: { token: string }) {
   if (message) {
     return (
       <div className="flex flex-col gap-5">
-        <p role="status" className="rounded-xl border border-[#C8FF00]/40 bg-[#C8FF00]/10 px-4 py-3 text-sm text-[#E8FF9A]">
+        <p role="status" className="rounded-xl border border-[#D99A57]/40 bg-[#D99A57]/10 px-4 py-3 text-sm text-[#F0CC9E]">
           {message}
         </p>
-        <Link href="/login" className="text-center text-sm font-medium text-[#C8FF00] underline-offset-4 hover:underline">
+        <Link href="/login" className="text-center text-sm font-medium text-[#D99A57] underline-offset-4 hover:underline">
           Ir para o login
         </Link>
       </div>
@@ -104,7 +104,7 @@ export default function ResetPasswordForm({ token }: { token: string }) {
         error={fieldErrors.confirmPassword}
       />
       <Button type="submit" loading={loading}>Redefinir senha</Button>
-      <Link href="/login" className="text-center text-sm font-medium text-[#C8FF00] underline-offset-4 hover:underline">
+      <Link href="/login" className="text-center text-sm font-medium text-[#D99A57] underline-offset-4 hover:underline">
         Voltar para o login
       </Link>
     </form>

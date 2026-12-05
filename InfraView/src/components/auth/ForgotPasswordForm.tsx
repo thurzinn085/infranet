@@ -52,7 +52,7 @@ export default function ForgotPasswordForm() {
         Informe o e-mail da sua conta. Se ela estiver cadastrada e confirmada, enviaremos um link para redefinir a senha.
       </p>
       {error && <p role="alert" className="rounded-xl border border-white/30 bg-white/5 px-4 py-3 text-sm text-white">{error}</p>}
-      {message && <p role="status" className="rounded-xl border border-[#C8FF00]/40 bg-[#C8FF00]/10 px-4 py-3 text-sm text-[#E8FF9A]">{message}</p>}
+      {message && <p role="status" className="rounded-xl border border-[#D99A57]/40 bg-[#D99A57]/10 px-4 py-3 text-sm text-[#F0CC9E]">{message}</p>}
 
       <TextField
         label="E-mail"
@@ -70,7 +70,7 @@ export default function ForgotPasswordForm() {
         error={fieldError}
       />
       <Button type="submit" loading={loading}>Enviar link de redefinição</Button>
-      <Link href="/login" className="text-center text-sm font-medium text-[#C8FF00] underline-offset-4 hover:underline">
+      <Link href="/login" className="text-center text-sm font-medium text-[#D99A57] underline-offset-4 hover:underline">
         Voltar para o login
       </Link>
     </form>

@@ -14,11 +14,11 @@ type Props = {
 };
 
 const buttonClass =
-  "min-h-12 rounded-xl bg-[#C8FF00] px-5 font-display text-base font-semibold text-[#101010] transition duration-200 hover:-translate-y-0.5 hover:bg-[#d6ff45] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#C8FF00] disabled:translate-y-0 disabled:opacity-60";
+  "min-h-12 rounded-xl bg-[#D99A57] px-5 font-display text-base font-semibold text-[#211f19] transition duration-200 hover:-translate-y-0.5 hover:bg-[#E7B878] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#D99A57] disabled:translate-y-0 disabled:opacity-60";
 
 function PasswordRule({ met, children }: { met: boolean; children: string }) {
   return (
-    <li className={met ? "text-[#C8FF00]" : "text-[#999]"}>
+    <li className={met ? "text-[#D99A57]" : "text-[#999]"}>
       <span aria-hidden="true" className="mr-2">{met ? "✓" : "○"}</span>
       {children}
     </li>
@@ -159,7 +159,7 @@ export default function SignupForm({ onSwitchToLogin, onSuccess }: Props) {
         <button
           type="button"
           onClick={onSwitchToLogin}
-          className="rounded font-semibold text-[#C8FF00] underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#C8FF00]"
+          className="rounded font-semibold text-[#D99A57] underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#D99A57]"
         >
           Entrar
         </button>

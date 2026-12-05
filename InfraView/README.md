@@ -15,8 +15,21 @@ de e-mail, recuperacao de senha por e-mail e sessao persistente "lembrar de mim"
   criar e gerenciar contas e consultar/gerenciar todas as infraestruturas.
   Usuários podem criar e gerenciar seus próprios racks, equipamentos, pontos
   de rede, certificações e itens/configuração da BOM em "Minha infraestrutura".
-  Os dados de cada usuário são isolados no servidor. A BOM apresenta a média
-  custo total estimado (quantidade × custo unitário).
+  Os dados de cada usuário são isolados no servidor. A BOM calcula o custo total
+  estimado (quantidade × custo unitário).
+- Administradores podem pesquisar contas e abrir um resumo das salas e
+  equipamentos de cada usuário. Contas criadas pelo painel precisam confirmar
+  o e-mail; alterações de e-mail revogam sessões e exigem nova confirmação.
+- A página de configurações mostra os dados da conta e permite alterar o tema
+  claro/escuro, cuja preferência é salva no navegador.
+- O dashboard conta cada ponto de rede uma única vez: pontos sem avaliação
+  automática ficam pendentes. Resultados legados continuam no histórico, mas
+  não são tratados como certificações verificadas.
+- O formulário de medições de cabos de cobre registra categoria, modo,
+  comprimento, norma declarada, frequência, perda de inserção, NEXT e Return
+  Loss. PASS/FAIL automático permanece desativado até serem definidos limites
+  normativos oficiais aplicáveis a cada categoria, modo e frequência; os
+  registros feitos até lá ficam pendentes.
 - Cada usuário cadastra suas próprias salas na aba "Salas"; os racks
   selecionam uma sala já cadastrada. Nomes repetidos ignorando acentos,
   espaços e pontuação são bloqueados. Switches e patch panels exigem um rack.
@@ -27,8 +40,7 @@ de e-mail, recuperacao de senha por e-mail e sessao persistente "lembrar de mim"
   mostra apenas os materiais adicionados à BOM; confira a cotação e ajuste o
   preço unitário antes de usar o orçamento.
 - A geracao de etiquetas e metricas detalhadas ainda nao esta implementada.
-  O painel inicial mostra contagens do inventario, certificacoes e itens da
-  BOM; a Central de Ajuda ja esta disponivel.
+  A Central de Ajuda ja esta disponivel.
 - Icones do PWA (`public/icons/icon-192.png`, `icon-512.png`) sao referencias
   no manifest mas os arquivos de imagem ainda precisam ser gerados/adicionados.
 

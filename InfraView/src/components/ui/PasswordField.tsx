@@ -33,7 +33,7 @@ const PasswordField = forwardRef<HTMLInputElement, Props>(
         </label>
         <div
           className={`flex min-h-12 items-center rounded-xl border bg-[#171717] pr-2 transition-colors
-            focus-within:border-[#C8FF00] focus-within:ring-2 focus-within:ring-[#C8FF00]/20
+            focus-within:border-[#D99A57] focus-within:ring-2 focus-within:ring-[#D99A57]/20
             ${error ? "border-white/70" : "border-[#2b2b2b]"}`}
         >
           <input
@@ -48,7 +48,7 @@ const PasswordField = forwardRef<HTMLInputElement, Props>(
           <button
             type="button"
             onClick={() => setVisible((v) => !v)}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-[#b8b8b8] transition hover:bg-white/10 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#C8FF00]"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-[#b8b8b8] transition hover:bg-white/10 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D99A57]"
             aria-label={visible ? "Ocultar senha" : "Mostrar senha"}
           >
             <EyeIcon open={visible} />

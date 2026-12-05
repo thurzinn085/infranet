@@ -14,7 +14,7 @@ type Props = {
 };
 
 const buttonClass =
-  "min-h-12 rounded-xl bg-[#C8FF00] px-5 font-display text-base font-semibold text-[#101010] transition duration-200 hover:-translate-y-0.5 hover:bg-[#d6ff45] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#C8FF00] disabled:translate-y-0 disabled:opacity-60";
+  "min-h-12 rounded-xl bg-[#D99A57] px-5 font-display text-base font-semibold text-[#211f19] transition duration-200 hover:-translate-y-0.5 hover:bg-[#E7B878] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#D99A57] disabled:translate-y-0 disabled:opacity-60";
 
 export default function LoginForm({ notice, onSwitchToSignup }: Props) {
   const router = useRouter();
@@ -96,7 +96,7 @@ export default function LoginForm({ notice, onSwitchToSignup }: Props) {
   return (
     <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5">
       {notice && (
-        <p role="status" className="rounded-xl border border-[#C8FF00]/40 bg-[#C8FF00]/10 px-4 py-3 text-sm text-[#E8FF9A]">
+        <p role="status" className="rounded-xl border border-[#D99A57]/40 bg-[#D99A57]/10 px-4 py-3 text-sm text-[#F0CC9E]">
           {notice}
         </p>
       )}
@@ -106,7 +106,7 @@ export default function LoginForm({ notice, onSwitchToSignup }: Props) {
         </p>
       )}
       {actionMessage && (
-        <p role="status" className="rounded-xl border border-[#C8FF00]/40 bg-[#C8FF00]/10 px-4 py-3 text-sm text-[#E8FF9A]">
+        <p role="status" className="rounded-xl border border-[#D99A57]/40 bg-[#D99A57]/10 px-4 py-3 text-sm text-[#F0CC9E]">
           {actionMessage}
         </p>
       )}
@@ -157,13 +157,13 @@ export default function LoginForm({ notice, onSwitchToSignup }: Props) {
             checked={rememberMe}
             disabled={loading}
             onChange={(event) => setRememberMe(event.target.checked)}
-            className="h-5 w-5 rounded border-[#555] bg-[#171717] accent-[#C8FF00] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C8FF00]"
+            className="h-5 w-5 rounded border-[#555] bg-[#171717] accent-[#D99A57] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D99A57]"
           />
           Lembrar de mim
         </label>
         <Link
           href="/forgot-password"
-          className="rounded text-sm font-medium text-[#C8FF00] underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#C8FF00]"
+          className="rounded text-sm font-medium text-[#D99A57] underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#D99A57]"
         >
           Esqueci minha senha
         </Link>
@@ -178,7 +178,7 @@ export default function LoginForm({ notice, onSwitchToSignup }: Props) {
         <button
           type="button"
           onClick={onSwitchToSignup}
-          className="rounded font-semibold text-[#C8FF00] underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#C8FF00]"
+          className="rounded font-semibold text-[#D99A57] underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#D99A57]"
         >
           Criar conta
         </button>

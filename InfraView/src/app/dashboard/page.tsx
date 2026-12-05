@@ -16,25 +16,31 @@ export default async function DashboardPage() {
 
 async function renderUserDashboard(user: NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>) {
   const owned = { ownerId: user.id };
-  const ownedTests = { networkPoint: { ownerId: user.id } };
   const [
-    totalTests,
-    passedTests,
-    pendingTests,
-    failedTests,
+    networkPoints,
     bomItems,
     locations,
   ] = await Promise.all([
-    db.certificationTest.count({ where: ownedTests }),
-    db.certificationTest.count({ where: { ...ownedTests, result: "PASS" } }),
-    db.certificationTest.count({ where: { ...ownedTests, result: "PENDENTE" } }),
-    db.certificationTest.count({ where: { ...ownedTests, result: "FAIL" } }),
+    db.networkPoint.findMany({
+      where: owned,
+      select: {
+        certifications: {
+          where: { isAutomaticallyEvaluated: true },
+          orderBy: { performedAt: "desc" },
+          take: 1,
+          select: { result: true },
+        },
+      },
+    }),
     db.bomItem.findMany({ where: owned, select: { quantity: true, estimatedCost: true } }),
     db.infrastructureLocation.findMany({ where: owned, orderBy: { name: "asc" } }),
   ]);
 
   const bomSubtotal = bomItems.reduce((sum, item) => sum + item.quantity * item.estimatedCost, 0);
-  const passedPercent = totalTests ? Math.round((passedTests / totalTests) * 100) : 0;
+  const passedTests = networkPoints.filter((point) => point.certifications[0]?.result === "PASS").length;
+  const failedTests = networkPoints.filter((point) => point.certifications[0]?.result === "FAIL").length;
+  const pendingTests = networkPoints.length - passedTests - failedTests;
+  const passedPercent = networkPoints.length ? Math.round((passedTests / networkPoints.length) * 100) : 0;
 
   async function logout() {
     "use server";
@@ -53,13 +59,10 @@ async function renderUserDashboard(user: NonNullable<Awaited<ReturnType<typeof g
           <div>
             <h1 className="text-3xl font-semibold tracking-tight text-ink-900 sm:text-4xl">Olá, {user.firstName}</h1>
           </div>
-          <Link href="/admin" className="lime-button inline-flex min-h-11 items-center justify-center rounded-md px-5 text-sm font-semibold">
-            Gerenciar infraestrutura <span aria-hidden="true" className="ml-2">→</span>
-          </Link>
         </section>
 
         <div className="mt-7 grid gap-5 xl:grid-cols-[minmax(0,1.15fr)_minmax(320px,.85fr)]">
-          <NetworkStatus passed={passedTests} pending={pendingTests} failed={failedTests} total={totalTests} percent={passedPercent} />
+          <NetworkStatus passed={passedTests} pending={pendingTests} failed={failedTests} total={networkPoints.length} percent={passedPercent} />
           <BomSummary itemCount={bomItems.length} subtotal={bomSubtotal} />
         </div>
 
@@ -73,16 +76,25 @@ async function renderAdminDashboard(user: NonNullable<Awaited<ReturnType<typeof 
   const [
     locations,
     bomItems,
-    totalTests,
-    passedTests,
-    failedTests,
+    networkPoints,
   ] = await Promise.all([
     db.infrastructureLocation.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
-    db.bomItem.count(),
-    db.certificationTest.count(),
-    db.certificationTest.count({ where: { result: "PASS" } }),
-    db.certificationTest.count({ where: { result: "FAIL" } }),
+    db.bomItem.findMany({ select: { quantity: true, estimatedCost: true } }),
+    db.networkPoint.findMany({
+      select: {
+        certifications: {
+          where: { isAutomaticallyEvaluated: true },
+          orderBy: { performedAt: "desc" },
+          take: 1,
+          select: { result: true },
+        },
+      },
+    }),
   ]);
+  const passedTests = networkPoints.filter((point) => point.certifications[0]?.result === "PASS").length;
+  const failedTests = networkPoints.filter((point) => point.certifications[0]?.result === "FAIL").length;
+  const pendingTests = networkPoints.length - passedTests - failedTests;
+  const bomSubtotal = bomItems.reduce((sum, item) => sum + item.quantity * item.estimatedCost, 0);
 
   async function logout() {
     "use server";
@@ -94,15 +106,15 @@ async function renderAdminDashboard(user: NonNullable<Awaited<ReturnType<typeof 
     <div className="dashboard-page admin-console min-h-screen">
       <DashboardNav role="ADMIN" logoutAction={logout} />
       <header className="dashboard-topbar flex items-center justify-between border-b border-line px-4 py-3 sm:px-6">
-        <span className="hidden items-center gap-2 rounded-full border border-blue-400/20 px-3 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-blue-300 sm:flex">
-          <span className="h-1.5 w-1.5 rounded-full bg-blue-400" /> Admin console
+        <span className="hidden items-center gap-2 rounded-full border border-cyan-400/20 px-3 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-cyan-300 sm:flex">
+          <span className="h-1.5 w-1.5 rounded-full bg-cyan-400" /> Admin console
         </span>
         <div className="ml-auto"><ThemeToggle /></div>
       </header>
       <main className="dashboard-content mx-auto max-w-6xl px-4 py-7 sm:px-6 sm:py-10">
         <section className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <p className="font-mono text-xs font-semibold uppercase tracking-[0.16em] text-blue-300">Visão geral administrativa</p>
+            <p className="font-mono text-xs font-semibold uppercase tracking-[0.16em] text-cyan-300">Visão geral administrativa</p>
             <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">Olá, {user.firstName}</h1>
           </div>
           <Link href="/admin?section=infrastructures" className="admin-primary-button inline-flex min-h-11 items-center justify-center rounded-md px-5 text-sm font-semibold">
@@ -110,8 +122,8 @@ async function renderAdminDashboard(user: NonNullable<Awaited<ReturnType<typeof 
           </Link>
         </section>
         <div className="mt-7 grid gap-5 xl:grid-cols-[minmax(0,1.15fr)_minmax(320px,.85fr)]">
-          <NetworkStatus passed={passedTests} pending={Math.max(0, totalTests - passedTests - failedTests)} failed={failedTests} total={totalTests} percent={totalTests ? Math.round((passedTests / totalTests) * 100) : 0} />
-          <BomSummary itemCount={bomItems} subtotal={0} />
+          <NetworkStatus passed={passedTests} pending={pendingTests} failed={failedTests} total={networkPoints.length} percent={networkPoints.length ? Math.round((passedTests / networkPoints.length) * 100) : 0} />
+          <BomSummary itemCount={bomItems.length} subtotal={bomSubtotal} />
         </div>
         <LocationsPanel locations={locations.map(({ id, name }) => ({ id, name }))} />
       </main>
@@ -156,8 +168,8 @@ function NetworkStatus({ passed, pending, failed, total, percent }: { passed: nu
           </div>
           <p id="network-status-heading" className="mt-4 text-sm leading-6 text-ink-500">
             {total === 0
-              ? "Ainda não há testes de certificação registrados."
-              : `${passed} aprovados, ${pending} pendentes e ${failed} reprovados em ${total} testes registrados.`}
+              ? "Ainda não há pontos de rede cadastrados."
+              : `${passed} aprovados, ${pending} pendentes e ${failed} reprovados em ${total} pontos de rede.`}
           </p>
         </div>
       </div>

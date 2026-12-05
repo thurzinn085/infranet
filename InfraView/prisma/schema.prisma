@@ -233,6 +233,12 @@ model CertificationTest {
   lengthM        Float?
   standard       String?
   failReasons    String?
+  frequencyMhz   Float?
+  insertionLossDb Float?
+  nextDb          Float?
+  returnLossDb    Float?
+  evaluationNote  String?
+  isAutomaticallyEvaluated Boolean @default(false)
   performedAt    DateTime   @default(now())
   performedBy    String?
   notes          String?
